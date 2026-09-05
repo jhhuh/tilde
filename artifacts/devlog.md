@@ -22,13 +22,12 @@ Path taken, with dead ends:
   `Incomplete | Invalid | Quit | Complete` parser verdict. Changed zero
   lines of the loop — evidence the R/E/P/L cut is right.
 - User pointed out submitting to an *already running* server needs a
-  method of a different kind: it crosses monads. Added **S** (`Submit`),
-  a mailbox in the Quake case, collapsing to `try . interp` when frontend
-  and server share a monad.
+  method of a different kind: it crosses monads. First tried a class
+  `Submit cmd n`. **Corrected by user**: a running server (think IO) is
+  reached through a *value* — an endpoint — not a constraint on the
+  caller's monad. Now `Endpoint cmd n` record; `local` (n = m) and `spawn`
+  (mailbox, Quake) construct it. Several servers of one type = several
+  endpoints; this also removed the instance-overlap wrinkle.
 
 Result: spec at docs/superpowers/specs/2026-09-05-repl-theory-design.md.
 
-Known wrinkle for the plan phase: the generic standalone instance
-`instance (Interp cmd m, Try m) => Submit cmd m` overlaps with the
-mailbox instance `Submit cmd IO`; resolve with a newtype for the mailbox
-frontend or by making the standalone instance concrete per `m`.

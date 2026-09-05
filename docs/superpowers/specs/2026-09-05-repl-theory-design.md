@@ -52,38 +52,48 @@ backward   o      ◀── P ──  Response  ◀── S ──  (reply)
 ```
 
 The REPL frontend and the DSL server may run in different monads (`n`, `m`).
-They meet at **S**, the one method that crosses from `n` into a server that
-is *already running* in `m`. When `n = m` (standalone REPL, pure harness) S
-collapses to E + Try.
+They meet at **S**: an **endpoint**, a first-class value through which a
+command is handed to a server that is *already running*. When `n = m`
+(standalone REPL, pure harness) the endpoint is `local`, i.e. E + Try.
 
 | capability | where | constraint | meaning |
 |---|---|---|---|
 | **R** Read   | `n` | `Interp (Read i cmd) n` | obtain a *command* (parsing included) or report EOF / unparsable input |
-| **S** Submit | `n → m` | `Submit cmd n` | hand a command to the running server and wait for its result or failure |
+| **S** Submit | `n → m` | a value `Endpoint cmd n` | hand a command to the running server and wait for its result or failure |
 | **E** Eval   | `m` | `Interp cmd m` | the DSL's interpreter, untouched |
 | **Try**      | `m` | `Try m` | failure observable as a value, so the server answers `Failed` instead of dying |
 | **P** Print  | `n` | `Interp (Print i o cmd) n` | render a `Response` to `o` |
 | **L** Loop   | `n` | `Monad n` | recursion; stop on `Bye` / `EOF` |
 
-R and P are `Interp` instances; S is a separate class because it crosses
-monads:
+R and P are `Interp` instances; S is not a constraint but a value, because a
+running server is reached through a handle (a socket, a channel, a display
+connection), and there may be several:
 
 ```haskell
-class Monad n => Submit cmd n where
-  submit :: Some cmd -> n (Either Err (Resp cmd))   -- the frontend wraps this into a Response
+newtype Endpoint cmd n = Endpoint
+  { submit :: Some cmd -> n (Either Err (Resp cmd)) }   -- the frontend wraps this into a Response
 
-type ReplC i o cmd n = (Interp (Read i cmd :+: Print i o cmd) n, Submit cmd n)
-repl :: ReplC i o cmd n => n ()
+repl :: Interp (Read i cmd :+: Print i o cmd) n => Endpoint cmd n -> n ()
 
 -- standalone: the frontend *is* the server
-instance (Interp cmd m, Try m) => Submit cmd m   -- submit (Some c) = try (Resp c <$> interp c)
+local :: (Interp cmd m, Try m) => Endpoint cmd m
+local = Endpoint (\(Some c) -> try (Resp c <$> interp c))
+
+-- Quake: fork the program under its interpreter; the endpoint is its mailbox (§3.8)
+spawn :: Interp cmd (StateT s IO) => s -> Client (cmd :+: Yield) () -> IO (Endpoint cmd IO)
 ```
 
+`Interp cmd m` and `Endpoint cmd n` are the same natural transformation
+`cmd ⇒ n` in two positions: *ambient* ("the monad I am in can do this") and
+*first-class* ("here is a thing that can do this"). The design uses the
+ambient form for the DSL's own interpreter and the first-class form for the
+running server.
+
 **Answer to §1:** a monad `n` hosts an automatic REPL frontend for `cmd` iff
-it interprets `Read i cmd` and `Print i o cmd` and can `Submit` to a server;
-a monad `m` hosts the server iff it interprets `cmd` and exposes failure as a
-value. R/E/P are interface constraints; S is the one cross-monad method; Try
-is the one control constraint.
+it interprets `Read i cmd` and `Print i o cmd` and holds an `Endpoint cmd n`;
+a monad `m` hosts a server iff it interprets `cmd` and exposes failure as a
+value, and every such `m` yields a `local` endpoint. R/E/P are interface
+constraints; S is a value; Try is the one control constraint.
 
 ### 3.2 Types (module `Repl.Core`)
 
@@ -181,8 +191,8 @@ No transformer is involved.
 - **real**: `m = IO` (or a stack over it). `Raw` reads stdin with the prompt;
   `Print` writes stdout; `Try` catches exceptions.
 - **abstract**: `n = m = State ([i], [Response i o], World)`. `Raw` pops;
-  `Print` pushes; `Try` via `Either`; `Submit` is the standalone instance. A
-  whole session is a pure function `[i] -> [Response i o]`, which is the test
+  `Print` pushes; `Try` via `Either`; the endpoint is `local`. A whole
+  session is a pure function `[i] -> [Response i o]`, which is the test
   harness.
 
 ### 3.8 Quake: console while a program runs
@@ -195,9 +205,11 @@ schedule. We use the cooperative model:
   Yield :: Yield ()`. The DSL author adds one `Yield` per tick/frame. This is
   the only edit to a pre-existing program, and it is the only place anything
   transformer-like (a coroutine) appears in the design.
-- The console frontend runs `repl` in its own monad `n = IO`, on its own
-  thread, blocking on stdin. Its `Submit cmd IO` instance is a **mailbox**:
-  it enqueues `Some cmd` together with a reply slot and blocks on the slot.
+- `spawn` forks the program under its interpreter and returns an
+  `Endpoint cmd IO` backed by a **mailbox**: `submit` enqueues `Some cmd`
+  together with a reply slot and blocks on the slot. The console frontend
+  runs `repl` against that endpoint in `n = IO`, on its own thread, blocking
+  on stdin.
 - The server side interprets `Yield` by draining the mailbox:
   `drain :: m [Pending cmd]`; for each pending command it runs
   `try (Resp c <$> interp c)` and fills the reply slot, then resumes the
@@ -205,8 +217,9 @@ schedule. We use the cooperative model:
   pending", distinct from the frontend's EOF.
 - Because the interpreter is ambient in `m`, the program and every drained
   command provably reach the same state: there is one `m`. The frontend
-  reaches *that* server because it holds *that* mailbox — the one place
-  server identity is a runtime fact (like an X client's display connection).
+  reaches *that* server because it holds *that* endpoint — server identity
+  is a runtime value, like an X client's display connection. Two running
+  servers of the same `cmd` are simply two endpoints.
 
 The notes record the 2×2 that this choice sits in (vocabulary axis: program's
 own API vs sub-interface of the interpreter; timing axis: program-chosen
@@ -245,7 +258,7 @@ Given a DSL, making it REPL-able requires exactly:
 3. Optionally a sub-vocabulary `Cmd'` with `inject`.
 4. For Quake: one `Yield` per tick in the program.
 
-Everything else (`Read` instance, `repl`, `Submit` instances, mailbox,
+Everything else (`Read` instance, `repl`, `local`, `spawn`, mailbox,
 scheduler, abstract harness) is provided once.
 
 ## 6. Notes structure
@@ -253,15 +266,15 @@ scheduler, abstract harness) is provided once.
 `notes/` one markdown file per chapter; each cites the module that backs it.
 
 1. **Thesis** — interfaces, clients, servers, the R/S/E/P/L square, `ReplC`,
-   `repl`, why S is a separate kind of method. Roles via X11.
+   `repl`, why S is a value (endpoint) rather than a constraint. Roles via X11.
 2. **Wrapping an existing DSL** — the freer ⊃ mtl ⊃ concrete spectrum (§4).
 3. **Real vs abstract** — same `repl`, different `Raw`/`Print`/`Try`
    instances; the pure harness.
 4. **Quake** — fan-in asymmetry, the 2×2, `Yield`, the scheduler.
 5. **Recovery** — `Try`, rollback vs keep.
-6. **Further directions** (one paragraph each, no code) — first-class servers
-   as coalgebras; `+`/`⊗`/`[P,Q]` composition; server identity via phantom
-   tags; stateful REPLs (bindings, history).
+6. **Further directions** (one paragraph each, no code) — servers as
+   state-threading coalgebras (vs. the running-process endpoint we use);
+   `+`/`⊗`/`[P,Q]` composition; stateful REPLs (bindings, history).
 
 ## 7. Code structure
 
@@ -269,11 +282,11 @@ Single cabal package `repl-theory`, GHC via nix flake, dependencies kept to
 `base` and `mtl`.
 
 ```
-src/Repl/Core.hs      Client, Interp, run, :+:, Some, Resp, Try, Response, Submit (+ standalone instance)
+src/Repl/Core.hs      Client, Interp, run, :+:, Some, Resp, Try, Response, Endpoint, local
 src/Repl/Read.hs      Raw, PromptKind, Parse, ParseResult, Read, ReadResult, generic instance
 src/Repl/Print.hs     Print
 src/Repl/Loop.hs      repl
-src/Repl/Quake.hs     Yield, Pending, mailbox (Submit cmd IO over TQueue/MVar), Yield handler
+src/Repl/Quake.hs     Yield, Pending, spawn (mailbox over TQueue/MVar), Yield handler
 src/Repl/IO.hs        real instances: Raw over stdin, Print over stdout, Try over exceptions
 src/Repl/Pure.hs      abstract instances over State; runSession :: [i] -> [Response i o]
 src/Example/World.hs  the toy DSL: Cmd (move/look/take/tick), Interp over StateT World
@@ -293,6 +306,6 @@ test/Main.hs          pure-session assertions, including Unparsed/Failed/Bye and
 
 ## 9. Out of scope
 
-Server as first-class coalgebra; phantom-tagged server identity; `⊗` of
+Server as state-threading coalgebra; `⊗` of
 independent servers; stateful REPLs; preemptive or concurrent scheduling;
 readline/editing niceties; a general-purpose library API.
