@@ -59,7 +59,7 @@ command is handed to a server that is *already running*. When `n = m`
 | capability | where | constraint | meaning |
 |---|---|---|---|
 | **R** Read   | `n` | `Interp (Read i cmd) n` | obtain a *command* (parsing included) or report EOF / unparsable input |
-| **S** Submit | `n → m` | a value `Endpoint cmd n` | hand a command to the running server and wait for its result or failure |
+| **S** Submit | `n → m` | a value `Endpoint s cmd n` | hand a command to the running server and wait for its result or failure |
 | **E** Eval   | `m` | `Interp cmd m` | the DSL's interpreter, untouched |
 | **Try**      | `m` | `Try m` | failure observable as a value, so the server answers `Failed` instead of dying |
 | **P** Print  | `n` | `Interp (Print i o cmd) n` | render a `Response` to `o` |
@@ -87,7 +87,7 @@ withServer :: Interp cmd (StateT st IO)
            -> (forall s. Endpoint s cmd IO -> IO a) -> IO a
 ```
 
-`Interp cmd m` and `Endpoint cmd n` are the same natural transformation
+`Interp cmd m` and `Endpoint s cmd n` are the same natural transformation
 `cmd ⇒ n` in two positions: *ambient* ("the monad I am in can do this") and
 *first-class* ("here is a thing that can do this"). The design uses the
 ambient form for the DSL's own interpreter and the first-class form for the
