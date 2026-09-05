@@ -303,8 +303,12 @@ scheduler, abstract harness) is provided once.
    region + bracket, and the one residual runtime case.
 6. **Further directions** (one paragraph each, no code) — servers as
    state-threading coalgebras (vs. the running-process endpoint we use);
-   `+`/`⊗`/`[P,Q]` composition; linear-typed endpoints (`close` exactly
-   once); stateful REPLs (bindings, history).
+   `+`/`⊗`/`[P,Q]` composition; lifetimes × wiring: ambient `Interp` =
+   one stack + path wiring (transformer stacks), region-tagged endpoints =
+   tree lifetimes + free wiring, linear endpoints = arbitrary partial-order
+   lifetimes + free wiring (Poly wiring diagrams), with session types as the
+   next step (a linear endpoint carrying a protocol); stateful REPLs
+   (bindings, history).
 
 ## 7. Code structure
 
