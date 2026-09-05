@@ -233,8 +233,11 @@ other cells are described, not implemented.
 
 ### 3.9 Lifetimes: endpoint vs. server
 
-An endpoint is a handle to a process, so the two lifetimes must be kept in
-the relation *endpoint ⊆ server ⊆ scope*. `withServer` enforces it with the
+"Lifetime" here means the *extent over which an interpretation is in force*
+— handler scope — not a runtime notion. A forked thread is one model; the
+dynamic extent of `runStateT` in the pure harness is another, and a `local`
+endpoint escaping it would be a server with no state behind it. The two
+lifetimes must be kept in the relation *endpoint ⊆ server ⊆ scope*. `withServer` enforces it with the
 `ST`/region pattern plus a bracket:
 
 - **Endpoint outliving server — a type error.** The tag `s` is a skolem
