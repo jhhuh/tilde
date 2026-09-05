@@ -28,6 +28,10 @@ Path taken, with dead ends:
   caller's monad. Now `Endpoint cmd n` record; `local` (n = m) and `spawn`
   (mailbox, Quake) construct it. Several servers of one type = several
   endpoints; this also removed the instance-overlap wrinkle.
+- User raised endpoint/server lifetime. Chose ST-style region tag on
+  `Endpoint s cmd n` + bracketed `withServer` (endpoint ⊆ server ⊆ scope)
+  over linear types (would need `linear-base`, awkward with IO/StateT).
+  Residual runtime case: server exits early → `Left ServerExited`.
 
 Result: spec at docs/superpowers/specs/2026-09-05-repl-theory-design.md.
 

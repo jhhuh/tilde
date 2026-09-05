@@ -70,17 +70,21 @@ running server is reached through a handle (a socket, a channel, a display
 connection), and there may be several:
 
 ```haskell
-newtype Endpoint cmd n = Endpoint
+newtype Endpoint s cmd n = Endpoint
   { submit :: Some cmd -> n (Either Err (Resp cmd)) }   -- the frontend wraps this into a Response
+--               ^ s: region tag bounding the endpoint's lifetime (§3.9)
 
-repl :: Interp (Read i cmd :+: Print i o cmd) n => Endpoint cmd n -> n ()
+repl :: Interp (Read i cmd :+: Print i o cmd) n => Endpoint s cmd n -> n ()
 
--- standalone: the frontend *is* the server
-local :: (Interp cmd m, Try m) => Endpoint cmd m
+-- standalone: the frontend *is* the server; no process, no lifetime, any s
+local :: (Interp cmd m, Try m) => Endpoint s cmd m
 local = Endpoint (\(Some c) -> try (Resp c <$> interp c))
 
--- Quake: fork the program under its interpreter; the endpoint is its mailbox (§3.8)
-spawn :: Interp cmd (StateT s IO) => s -> Client (cmd :+: Yield) () -> IO (Endpoint cmd IO)
+-- Quake: run the program under its interpreter for the duration of a scope;
+-- the endpoint is its mailbox and cannot escape the scope (§3.8, §3.9)
+withServer :: Interp cmd (StateT st IO)
+           => st -> Client (cmd :+: Yield) ()
+           -> (forall s. Endpoint s cmd IO -> IO a) -> IO a
 ```
 
 `Interp cmd m` and `Endpoint cmd n` are the same natural transformation
@@ -90,7 +94,7 @@ ambient form for the DSL's own interpreter and the first-class form for the
 running server.
 
 **Answer to §1:** a monad `n` hosts an automatic REPL frontend for `cmd` iff
-it interprets `Read i cmd` and `Print i o cmd` and holds an `Endpoint cmd n`;
+it interprets `Read i cmd` and `Print i o cmd` and holds an `Endpoint s cmd n`;
 a monad `m` hosts a server iff it interprets `cmd` and exposes failure as a
 value, and every such `m` yields a `local` endpoint. R/E/P are interface
 constraints; S is a value; Try is the one control constraint.
@@ -205,11 +209,11 @@ schedule. We use the cooperative model:
   Yield :: Yield ()`. The DSL author adds one `Yield` per tick/frame. This is
   the only edit to a pre-existing program, and it is the only place anything
   transformer-like (a coroutine) appears in the design.
-- `spawn` forks the program under its interpreter and returns an
-  `Endpoint cmd IO` backed by a **mailbox**: `submit` enqueues `Some cmd`
-  together with a reply slot and blocks on the slot. The console frontend
-  runs `repl` against that endpoint in `n = IO`, on its own thread, blocking
-  on stdin.
+- `withServer` forks the program under its interpreter and hands the
+  callback an `Endpoint s cmd IO` backed by a **mailbox**: `submit` enqueues
+  `Some cmd` together with a reply slot and blocks on the slot. The console
+  frontend runs `repl` against that endpoint in `n = IO`, on its own thread,
+  blocking on stdin.
 - The server side interprets `Yield` by draining the mailbox:
   `drain :: m [Pending cmd]`; for each pending command it runs
   `try (Resp c <$> interp c)` and fills the reply slot, then resumes the
@@ -227,7 +231,28 @@ yield vs interpreter-chosen preemption) and why the Quake cell —
 sub-interface vocabulary, program-chosen timing — is the useful one. The
 other cells are described, not implemented.
 
-### 3.9 Recovery
+### 3.9 Lifetimes: endpoint vs. server
+
+An endpoint is a handle to a process, so the two lifetimes must be kept in
+the relation *endpoint ⊆ server ⊆ scope*. `withServer` enforces it with the
+`ST`/region pattern plus a bracket:
+
+- **Endpoint outliving server — a type error.** The tag `s` is a skolem
+  inside the callback, so an `Endpoint s cmd IO` cannot be returned, stored
+  in an outer `IORef`, or captured by another thread's result.
+- **Server outliving endpoint — impossible by construction.** When the
+  callback returns or throws, `withServer` asks the program to stop at its
+  next `Yield` and waits for it.
+- **Server finishing before the frontend — runtime.** Program termination is
+  not in the type; the mailbox records that the server has exited, `submit`
+  returns `Left ServerExited`, and `repl` reports it and ends with `Bye`.
+
+Linear types (`-XLinearTypes`) would strengthen "cannot outlive" to "must be
+closed exactly once", which matters when endpoints are passed between
+components. For a single console frontend the region is sufficient and avoids
+`linear-base`; noted under further directions.
+
+### 3.10 Recovery
 
 A failing command must not kill the console. `Try m` observes failure as a
 value; the loop reports `Failed` and continues. Whether a failed command's
@@ -258,7 +283,7 @@ Given a DSL, making it REPL-able requires exactly:
 3. Optionally a sub-vocabulary `Cmd'` with `inject`.
 4. For Quake: one `Yield` per tick in the program.
 
-Everything else (`Read` instance, `repl`, `local`, `spawn`, mailbox,
+Everything else (`Read` instance, `repl`, `local`, `withServer`, mailbox,
 scheduler, abstract harness) is provided once.
 
 ## 6. Notes structure
@@ -271,10 +296,12 @@ scheduler, abstract harness) is provided once.
 3. **Real vs abstract** — same `repl`, different `Raw`/`Print`/`Try`
    instances; the pure harness.
 4. **Quake** — fan-in asymmetry, the 2×2, `Yield`, the scheduler.
-5. **Recovery** — `Try`, rollback vs keep.
+5. **Recovery and lifetimes** — `Try`, rollback vs keep; `withServer`'s
+   region + bracket, and the one residual runtime case.
 6. **Further directions** (one paragraph each, no code) — servers as
    state-threading coalgebras (vs. the running-process endpoint we use);
-   `+`/`⊗`/`[P,Q]` composition; stateful REPLs (bindings, history).
+   `+`/`⊗`/`[P,Q]` composition; linear-typed endpoints (`close` exactly
+   once); stateful REPLs (bindings, history).
 
 ## 7. Code structure
 
@@ -286,7 +313,7 @@ src/Repl/Core.hs      Client, Interp, run, :+:, Some, Resp, Try, Response, Endpo
 src/Repl/Read.hs      Raw, PromptKind, Parse, ParseResult, Read, ReadResult, generic instance
 src/Repl/Print.hs     Print
 src/Repl/Loop.hs      repl
-src/Repl/Quake.hs     Yield, Pending, spawn (mailbox over TQueue/MVar), Yield handler
+src/Repl/Quake.hs     Yield, Pending, withServer (region-tagged mailbox over TQueue/MVar, bracketed), Yield handler
 src/Repl/IO.hs        real instances: Raw over stdin, Print over stdout, Try over exceptions
 src/Repl/Pure.hs      abstract instances over State; runSession :: [i] -> [Response i o]
 src/Example/World.hs  the toy DSL: Cmd (move/look/take/tick), Interp over StateT World
@@ -306,6 +333,6 @@ test/Main.hs          pure-session assertions, including Unparsed/Failed/Bye and
 
 ## 9. Out of scope
 
-Server as state-threading coalgebra; `⊗` of
+Server as state-threading coalgebra; linear-typed endpoints; `⊗` of
 independent servers; stateful REPLs; preemptive or concurrent scheduling;
 readline/editing niceties; a general-purpose library API.
