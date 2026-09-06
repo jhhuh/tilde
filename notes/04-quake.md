@@ -64,7 +64,8 @@ and resumes the program. The interpreter is ambient in one `StateT World IO`, so
 the program and every drained command provably touch the same state — and the
 console reaches *that* server because it holds *that* endpoint. Server identity
 is a runtime value, like an X client's display connection; two running servers
-of the same `cmd` are two endpoints.
+of the same `cmd` are two endpoints. The contract is cooperative: a program
+with no `Yield` cannot be stopped.
 
 `app/Main.hs` attaches the console with `repl @String (restrict inject ep)`: the
 server runs the whole DSL, the console sees `look` and `take`. Type `look` twice

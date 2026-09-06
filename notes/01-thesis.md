@@ -96,4 +96,4 @@ A monad `n` hosts an automatic REPL frontend for `cmd` iff it interprets
 hosts a server iff it interprets `cmd` and exposes failure as a value; every
 such `m` yields a `local` endpoint. R, E, P are interface constraints, S is a
 value, Try is the one control constraint. `repl` is the only REPL-specific term
-in the code, and it is ten lines.
+in the code, and it fits on one screen.

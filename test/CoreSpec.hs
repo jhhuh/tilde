@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -Wno-orphans #-}
 module CoreSpec (tests) where
 
 import Control.Monad.State

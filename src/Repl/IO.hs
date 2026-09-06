@@ -1,3 +1,6 @@
+{-# OPTIONS_GHC -Wno-orphans #-}
+-- Orphans by design: this module is the home of every IO-facing instance so that
+-- Repl.Core, Repl.Read, Repl.Print and the DSL stay IO-free.
 -- | The real frontend: stdin/stdout instances, plus lifting through StateT
 -- so a standalone REPL can run in the server's own stack.
 module Repl.IO (DslError (..), throwErr) where

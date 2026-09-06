@@ -63,3 +63,17 @@ instance, on purpose, so the DSL and pure code stay IO-free — and `-Wall`
 currently reports them under `-Worphans` at build time; not silenced,
 since there is nowhere better to put them.
 
+## 2026-09-06 — review fixes
+
+`withServer` now masks around the fork so the window between forking the
+program and installing the callback's `finally` can't be interrupted, and
+the post-callback join (stop flag + `takeMVar done`) runs under `restore`'s
+`finally` so it happens even if the callback itself throws. Three
+`QuakeSpec` tests added: a throwing callback still stops and joins the
+server (and rethrows); a failing console command leaves the world
+unchanged, observed through the console itself (rollback); and a submit
+that races into the mailbox during the program's last frame is answered
+with `serverExited` rather than stranded. `-Wno-orphans` added to
+`Repl.IO` and `test/CoreSpec.hs`, each with the by-design rationale
+inline. Suite is 35 tests.
+

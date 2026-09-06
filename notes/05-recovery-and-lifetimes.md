@@ -46,7 +46,8 @@ state behind it. The required relation is *endpoint ⊆ server ⊆ scope*.
   in the type. The mailbox marks itself dead, drains and answers anything that
   raced in with `Left serverExited`, and later submissions get the same. `repl`
   prints `error: server exited` and carries on; `test/QuakeSpec.hs` covers both
-  the before-enqueue and after-enqueue paths.
+  paths: a submit after the program has exited, and a submit that raced into
+  the mailbox during the program's last frame.
 
 Regions make scopes *nest*: nested `withServer`s are a stack of servers, each
 alive strictly inside the one below — the same shape as a transformer stack, for

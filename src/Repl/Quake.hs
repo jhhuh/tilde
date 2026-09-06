@@ -5,7 +5,7 @@ module Repl.Quake (Yield (..), withServer) where
 
 import Control.Concurrent
 import Control.Concurrent.STM
-import Control.Exception (finally)
+import Control.Exception (finally, mask)
 import Control.Monad (forM_, when)
 import Control.Monad.State
 import Repl.Core
@@ -26,6 +26,8 @@ frame = 100000
 -- | Run @program@ under its interpreter for the duration of the callback, handing the
 -- callback an endpoint to the running server. The rank-2 @s@ keeps the endpoint
 -- inside the scope; the bracket stops the server (at its next Yield) when the scope ends.
+-- The contract is cooperative: a program that never 'Yield's cannot be stopped, and
+-- 'withServer' will wait for it forever.
 withServer :: Interp cmd (StateT st IO)
            => st -> Client (cmd :+: Yield) ()
            -> (forall s. Endpoint s cmd IO -> IO a) -> IO a
@@ -39,8 +41,9 @@ withServer st0 program k = do
       shutdown = do
         leftovers <- atomically (writeTVar live False >> flushTQueue q)
         forM_ leftovers $ \(Pending _ slot) -> putMVar slot (Left serverExited)
-  _ <- forkIO $ (evalStateT (serve mb stop program) st0 `finally` shutdown) `finally` putMVar done ()
-  k (endpoint mb) `finally` (atomically (writeTVar stop True) >> takeMVar done)
+  mask $ \restore -> do
+    _ <- forkIO $ (evalStateT (serve mb stop program) st0 `finally` shutdown) `finally` putMVar done ()
+    restore (k (endpoint mb)) `finally` (atomically (writeTVar stop True) >> takeMVar done)
 
 serve :: Interp cmd (StateT st IO)
       => Mailbox cmd -> TVar Bool -> Client (cmd :+: Yield) () -> StateT st IO ()
