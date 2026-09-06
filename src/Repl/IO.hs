@@ -30,8 +30,13 @@ instance E.Exception DslError where
 throwErr :: MonadIO m => Err -> m a
 throwErr = liftIO . E.throwIO . DslError
 
+-- | Every synchronous exception becomes a value; asynchronous ones (Ctrl-C,
+-- ThreadKilled) are not the command's failure and are rethrown.
 instance Try IO where
-  try m = E.catch (Right <$> m) (\(E.SomeException e) -> pure (Left (E.displayException e)))
+  try m = E.catch (Right <$> m) $ \se@(E.SomeException e) ->
+    case E.fromException se of
+      Just (_ :: E.SomeAsyncException) -> E.throwIO se
+      Nothing                          -> pure (Left (E.displayException e))
 
 instance Interp (Raw i) m => Interp (Raw i) (StateT s m) where
   interp = lift . interp

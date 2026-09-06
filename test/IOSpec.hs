@@ -1,5 +1,6 @@
 module IOSpec (tests) where
 
+import qualified Control.Exception as E
 import Control.Exception (evaluate)
 import Control.Monad.State
 import Data.List (isPrefixOf)
@@ -13,6 +14,8 @@ tests =
        check "Try IO observes a DSL failure as a value" (Left "boom") r
   , do r <- try (evaluate (error "kaboom") :: IO Int)
        check "Try IO also catches non-DSL exceptions" True (either (("kaboom" `isPrefixOf`)) (const False) r)
+  , do r <- E.try (try (E.throwIO E.UserInterrupt :: IO Int)) :: IO (Either E.AsyncException (Either Err Int))
+       check "Try IO rethrows asynchronous exceptions" (Left E.UserInterrupt) r
   , do r <- try (pure 7 :: IO Int)
        check "Try IO passes success through" (Right 7) r
   , do r <- runStateT (try (modify (+ 1) >> throwErr "x" :: StateT Int IO ())) 0
