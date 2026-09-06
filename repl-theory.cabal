@@ -13,13 +13,13 @@ common shared
 library
   import:          shared
   hs-source-dirs:  src
-  exposed-modules: Repl.Core Repl.Read Repl.Print Repl.Loop Repl.Pure
+  exposed-modules: Repl.Core Repl.Read Repl.Print Repl.Loop Repl.Pure Repl.IO
 
 test-suite spec
   import:         shared
   type:           exitcode-stdio-1.0
   hs-source-dirs: test
   main-is:        Main.hs
-  other-modules:  Check CoreSpec ReadSpec LoopSpec
+  other-modules:  Check CoreSpec ReadSpec LoopSpec IOSpec
   build-depends:  repl-theory
   ghc-options:    -threaded

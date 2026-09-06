@@ -1,0 +1,48 @@
+-- | The real frontend: stdin/stdout instances, plus lifting through StateT
+-- so a standalone REPL can run in the server's own stack.
+module Repl.IO (DslError (..), throwErr) where
+
+import qualified Control.Exception as E
+import Control.Monad.State
+import Prelude hiding (Read)
+import System.IO
+import Repl.Core
+import Repl.Print
+import Repl.Read
+
+instance Interp (Raw String) IO where
+  interp (Raw k) = do
+    putStr (case k of Fresh -> "> "; Continue -> "... ")
+    hFlush stdout
+    eof <- isEOF
+    if eof then pure Nothing else Just <$> getLine
+
+instance Render String cmd => Interp (Print String cmd) IO where
+  interp (Print r) = putStrLn (renderResponse (fmap render r))
+
+-- | How a DSL interpreter running over IO signals failure.
+newtype DslError = DslError Err
+  deriving Show
+
+instance E.Exception DslError where
+  displayException (DslError e) = e
+
+throwErr :: MonadIO m => Err -> m a
+throwErr = liftIO . E.throwIO . DslError
+
+instance Try IO where
+  try m = E.catch
+    (Right <$> m)
+    (\(DslError e) -> pure (Left e))
+
+instance Interp (Raw i) m => Interp (Raw i) (StateT s m) where
+  interp = lift . interp
+
+instance Interp (Print i cmd) m => Interp (Print i cmd) (StateT s m) where
+  interp = lift . interp
+
+-- | State is a value here, so a failure discards the partial update: rollback.
+instance Try m => Try (StateT s m) where
+  try (StateT f) = StateT $ \s -> try (f s) >>= \case
+    Left e        -> pure (Left e, s)
+    Right (a, s') -> pure (Right a, s')
