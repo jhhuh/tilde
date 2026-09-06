@@ -16,6 +16,13 @@ library
   exposed-modules: Repl.Core Repl.Read Repl.Print Repl.Loop Repl.Pure Repl.IO
                    Repl.Quake Example.World Example.Wrap
 
+executable repl-theory
+  import:         shared
+  hs-source-dirs: app
+  main-is:        Main.hs
+  build-depends:  repl-theory
+  ghc-options:    -threaded
+
 test-suite spec
   import:         shared
   type:           exitcode-stdio-1.0

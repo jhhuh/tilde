@@ -1,0 +1,6 @@
+> at (0,0) t=0 here=["lamp"] bag=[]
+> ... took lamp
+> at (0,0) t=0 here=[] bag=["lamp"]
+> ?? dance
+> error: no sword here
+> bye
