@@ -35,3 +35,31 @@ Path taken, with dead ends:
 
 Result: spec at docs/superpowers/specs/2026-09-05-repl-theory-design.md.
 
+## 2026-09-05 — implementation
+
+Built per the plan in docs/superpowers/plans/2026-09-05-repl-theory.md.
+Deviations from the spec, all recorded in the notes: `Endpoint.submit` is
+rank-2 (`forall r. cmd r -> n (Either Err r)`) so `restrict` is a
+one-liner; `Print i cmd` drops the phantom `o` (the `Render o cmd` instance
+chooses it) to avoid ambiguous types in `repl`; reader constructors are
+`NoParse`/`QuitRead`/`QuitCmd` to avoid clashing with `Response`.
+`repl` needs `-XAllowAmbiguousTypes` and is called as `repl @String ep`.
+Smoke logs: artifacts/logs/.
+
+Two fixes in `Try IO` (`src/Repl/IO.hs`) beyond the spec: under GHC 9.10,
+`E.displayException e` is what gives a clean inner message (no wrapping
+noise) for the exception carried inside `SomeException`; and asynchronous
+exceptions (`SomeAsyncException` — Ctrl-C, `ThreadKilled`) must be
+recognised via `E.fromException` and rethrown rather than turned into
+`Left`, or a failing command could swallow a user's interrupt. Wrapping
+`Console` (`Example.Wrap`) needed a `Monad m` context added to
+`instance (Monad m, Interp Cmd m) => Interp Console m` — `interp = interp
+. inject` alone left `m` underconstrained. GHC actually used: 9.10.3 from
+nixos-unstable (the plan's `flake.nix` sketch assumed 9.8.4; the shell
+pins nothing and nixos-unstable had moved on). `Repl.IO`'s instances
+(`Try IO`, `Interp (Raw String) IO`, the `StateT` lifting instances, etc.)
+are orphans by design — that module is the chosen home for every IO-facing
+instance, on purpose, so the DSL and pure code stay IO-free — and `-Wall`
+currently reports them under `-Worphans` at build time; not silenced,
+since there is nowhere better to put them.
+
