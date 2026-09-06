@@ -1,0 +1,25 @@
+cabal-version: 3.0
+name:          repl-theory
+version:       0.1.0.0
+synopsis:      What a monad needs to host an automatic REPL — notes with typechecked code
+build-type:    Simple
+
+common shared
+  default-language:   GHC2021
+  default-extensions: GADTs LambdaCase
+  ghc-options:        -Wall
+  build-depends:      base >=4.18 && <5, mtl, transformers, stm, containers
+
+library
+  import:          shared
+  hs-source-dirs:  src
+  exposed-modules: Repl.Core
+
+test-suite spec
+  import:         shared
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Main.hs
+  other-modules:  Check CoreSpec
+  build-depends:  repl-theory
+  ghc-options:    -threaded
