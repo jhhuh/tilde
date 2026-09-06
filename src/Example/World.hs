@@ -1,17 +1,13 @@
--- | A toy DSL: a tiny world you can walk around in. Written with no REPL in mind.
--- It is given as (a) a vocabulary GADT and (b) an interpreter, which is all the
--- REPL machinery requires (spec §4).
+-- | A toy DSL: a tiny world you can walk around in. Written with no REPL in mind:
+-- a vocabulary and an interpreter over whatever monad provides 'HasWorld'.
 module Example.World
   ( Dir (..), Cmd (..), World (..), world0, describe
   , HasWorld (..)
   ) where
 
-import Control.Monad.State
 import Data.List (delete)
 import qualified Data.Map.Strict as Map
 import Repl.Core
-import Repl.IO (throwErr)
-import Repl.Pure (PureM (..), Sess (..))
 
 data Dir = N | S | E | W
   deriving (Eq, Show, Read)
@@ -48,7 +44,8 @@ here w = Map.findWithDefault [] (pos w) (items w)
 
 describe :: World -> String
 describe w = unwords
-  ["at", show (pos w), "t=" ++ show (time w), "here=" ++ show (here w), "bag=" ++ show (bag w)]
+  [ "at", show (pos w), "t=" ++ show (time w), "moves=" ++ show (moves w)
+  , "here=" ++ show (here w), "bag=" ++ show (bag w) ]
 
 -- | What the interpreter needs from whatever monad it runs in.
 class Monad m => HasWorld m where
@@ -72,15 +69,3 @@ instance HasWorld m => Interp Cmd m where
   interp Tick = do
     modifyWorld $ \w -> w { time = time w + 1 }
     time <$> getWorld
-
--- Two homes for the world: the pure harness and a real stack over IO.
-
-instance HasWorld (PureM i o World) where
-  getWorld   = PureM (gets world)
-  putWorld w = PureM (modify (\s -> s { world = w }))
-  failWith   = PureM . lift . Left
-
-instance MonadIO m => HasWorld (StateT World m) where
-  getWorld = get
-  putWorld = put
-  failWith = throwErr

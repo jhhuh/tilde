@@ -1,5 +1,5 @@
 world is ticking; try: look, take lamp, take \ (multiline), :quit
-> at (0,0) t=2 here=["lamp"] bag=[]
+> at (0,0) t=2 moves=0 here=["lamp"] bag=[]
 > took lamp
-> at (0,0) t=5 here=[] bag=["lamp"]
+> at (0,0) t=4 moves=1 here=[] bag=["lamp"]
 > bye

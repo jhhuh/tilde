@@ -36,16 +36,20 @@ state behind it. The required relation is *endpoint ⊆ server ⊆ scope*.
 
 `withServer` enforces it with the `ST`/region pattern plus a bracket:
 
-- **Endpoint outliving server — a type error.** `s` is a skolem inside the
-  callback: an `Endpoint s cmd IO` cannot be returned, stored in an outer
-  `IORef`, or captured in another thread's result.
+- **Endpoint outliving server — a type error.** The callback runs in `Region s`
+  with `s` a skolem, and `Region s` has no exit except `withServer` itself. So
+  neither `ep` nor `submit ep :: cmd r -> Region s (Either Err r)` can be
+  returned (the callback's result type may not mention `s`) or stored in
+  anything created outside the scope. Putting the tag on the *monad* is what
+  `runST` does too; a tag on the handle alone would let `submit ep`, an ordinary
+  IO function, walk out.
 - **Server outliving endpoint — impossible by construction.** When the callback
   returns or throws, `withServer` sets a stop flag, the program halts at its next
   `Yield`, and `withServer` waits for it.
 - **Server finishing before the frontend — runtime.** Program termination is not
   in the type. The mailbox marks itself dead, drains and answers anything that
   raced in with `Left serverExited`, and later submissions get the same. `repl`
-  prints `error: server exited` and carries on; `test/QuakeSpec.hs` covers both
+  answers `Bye` and stops; `test/QuakeSpec.hs` covers both
   paths: a submit after the program has exited, and a submit that raced into
   the mailbox during the program's last frame.
 

@@ -53,8 +53,11 @@ coroutine's `yield` — appears in the design. It requires the program to be a
 ```haskell
 withServer :: Interp cmd (StateT st IO)
            => st -> Client (cmd :+: Yield) ()
-           -> (forall s. Endpoint s cmd IO -> IO a) -> IO a
+           -> (forall s. Endpoint s cmd (Region s) -> Region s a) -> IO a
 ```
+
+`Region s` is IO with a tag; the console's `Raw` and `Print` instances lift
+through it, so `repl` runs there unchanged.
 
 `withServer` forks the program under its interpreter and hands the callback an
 endpoint backed by a mailbox: `submit` enqueues the command with a reply slot and

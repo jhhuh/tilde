@@ -78,5 +78,8 @@ typed at the console is `Unparsed`: the vocabulary boundary is the parser's.
 2. `instance Render String Console` — the renderer.
 3. `inject`, and one of the two exposure lines above.
 4. For the Quake console only: one `Yield` per frame in the program (chapter 4).
+5. The two `HasWorld` instances that give the world a home (`PureM`,
+   `StateT World IO`) — the DSL states what it needs, the wrapper says where it
+   lives.
 
 `Example.World` is untouched.

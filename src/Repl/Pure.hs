@@ -9,7 +9,7 @@ import Repl.Loop
 import Repl.Print
 import Repl.Read
 
-data Sess i o st = Sess { inputs :: [i], outputs :: [Response i o], world :: st }
+data Sess i o st = Sess { inputs :: [i], outputs :: [Response i o], server :: st }
 
 -- | Failure sits at the bottom of the stack, so 'try' rolls state back.
 newtype PureM i o st a = PureM { unPure :: StateT (Sess i o st) (Either Err) a }
@@ -36,5 +36,5 @@ runSession :: forall i o st cmd. (Interp cmd (PureM i o st), Parse i cmd, Render
            => Proxy cmd -> st -> [i] -> ([Response i o], st)
 runSession _ st is =
   case runPure st is (repl @i (local :: Endpoint () cmd (PureM i o st))) of
-    Right ((), s) -> (outputs s, world s)
+    Right ((), s) -> (outputs s, server s)
     Left e        -> error ("runSession: failure escaped try: " ++ e)

@@ -77,3 +77,33 @@ with `serverExited` rather than stranded. `-Wno-orphans` added to
 `Repl.IO` and `test/CoreSpec.hs`, each with the by-design rationale
 inline. Suite is 35 tests.
 
+## 2026-09-06 — final-review fixes
+
+The region tag was on the handle, not the monad, so with `n = IO` it did not
+bind: `withServer st prog (\ep -> pure (submit ep))` typechecked, because
+`submit ep :: cmd r -> IO (Either Err r)` mentions no `s` and is an ordinary IO
+function that can walk out of the scope. Fixed as `ST` does it — a tagged
+`newtype Region s a = Region (IO a)`, exported abstractly, with the console's
+`Raw` and `Print` capabilities lifted through it; the callback now has type
+`forall s. Endpoint s cmd (Region s) -> Region s a`, so both the endpoint and
+`submit ep` mention the skolem and neither can be named outside. Verified by
+uncommenting the escape example: GHC rejects it with `Couldn't match type 's1'
+with 's'`. `MonadFail` had to be derived alongside `MonadIO` (the tests use
+failable `Right x <-` patterns, which `IO` supported).
+
+`describe` now prints `moves`, so the QuakeSpec rollback test — which scrubs
+only `t=` before comparing — actually compares the counter that `Take` bumps
+before it fails. Without it the test could not have seen a kept effect.
+
+`serverExited` now ends the loop with `Bye` instead of printing
+`error: server exited` and carrying on; that matches spec §3.9 and was an
+undeclared deviation. Covered by a new `LoopSpec` test with a dead endpoint,
+which also checks the loop reads no further input.
+
+The two `HasWorld` home instances moved from `Example.World` to `Example.Wrap`
+(orphans there, with the rationale inline): saying where the world lives is the
+wrapper's job, and `Example.World` now imports nothing from `Repl.*` but
+`Repl.Core`. `Sess`'s field `world` renamed to `server` — it is the server's
+state whatever the DSL is. `Parse String Console` got a `parse [] = Incomplete`
+equation; `Read` never calls it with `[]`, but `Parse` is public. Suite is 36
+tests.

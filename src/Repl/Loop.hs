@@ -25,5 +25,6 @@ repl ep = loop
         NoParse ls      -> out (Unparsed ls) >> loop
         Parsed (Some c) -> do
           res <- submit ep c
-          out (either Failed (Answer . Resp c) res)
-          loop
+          case res of
+            Left e | e == serverExited -> out Bye
+            _ -> out (either Failed (Answer . Resp c) res) >> loop
