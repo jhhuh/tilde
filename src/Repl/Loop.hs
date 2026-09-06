@@ -26,5 +26,6 @@ repl ep = loop
         Parsed (Some c) -> do
           res <- submit ep c
           case res of
+            -- Err is a String, so this is a convention, not a type-level distinction.
             Left e | e == serverExited -> out Bye
             _ -> out (either Failed (Answer . Resp c) res) >> loop

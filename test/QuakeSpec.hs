@@ -44,7 +44,7 @@ tests =
       before <- submit con CLook
       _      <- submit con (CTake "sword")
       after  <- submit con CLook
-      -- both looks happen at the same tick only if no frame elapsed between them; compare bag/here, not t=
+      -- compare moves=, which Take bumps before failing; scrub t=, which the frame clock moves
       let scrub = unwords . filter (not . ("t=" `isPrefixOf`)) . words
       liftIO (check "a failing console command leaves the world unchanged (rollback)" (fmap scrub before) (fmap scrub after))
   , withServer world0 (send (InR Yield)) $ \ep -> do
