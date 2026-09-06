@@ -995,8 +995,8 @@ tests =
       b <- check "the console mutates the running program's state" True ("bag=[\"lamp\"]" `isInfixOf` s)
       f <- submit con (CTake "sword")
       c <- check "a failing console command does not kill the server" (Left "no sword here") f
-      Right _ <- submit con CLook
-      d <- check "the server is still answering after the failure" True True
+      again <- submit con CLook
+      d <- check "the server is still answering after the failure" True (either (const False) (const True) again)
       pure (and [a, b, c, d])
   , withServer world0 (pure ()) $ \ep -> do
       threadDelay 50000
