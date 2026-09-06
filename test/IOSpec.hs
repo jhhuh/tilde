@@ -1,6 +1,8 @@
 module IOSpec (tests) where
 
+import Control.Exception (evaluate)
 import Control.Monad.State
+import Data.List (isPrefixOf)
 import Check
 import Repl.Core
 import Repl.IO
@@ -9,6 +11,8 @@ tests :: [IO Bool]
 tests =
   [ do r <- try (throwErr "boom" :: IO Int)
        check "Try IO observes a DSL failure as a value" (Left "boom") r
+  , do r <- try (evaluate (error "kaboom") :: IO Int)
+       check "Try IO also catches non-DSL exceptions" True (either (("kaboom" `isPrefixOf`)) (const False) r)
   , do r <- try (pure 7 :: IO Int)
        check "Try IO passes success through" (Right 7) r
   , do r <- runStateT (try (modify (+ 1) >> throwErr "x" :: StateT Int IO ())) 0

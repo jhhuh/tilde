@@ -31,9 +31,7 @@ throwErr :: MonadIO m => Err -> m a
 throwErr = liftIO . E.throwIO . DslError
 
 instance Try IO where
-  try m = E.catch
-    (Right <$> m)
-    (\(DslError e) -> pure (Left e))
+  try m = E.catch (Right <$> m) (\(E.SomeException e) -> pure (Left (E.displayException e)))
 
 instance Interp (Raw i) m => Interp (Raw i) (StateT s m) where
   interp = lift . interp
