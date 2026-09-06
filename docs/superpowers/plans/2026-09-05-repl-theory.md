@@ -350,7 +350,7 @@ tests =
   , check "multiline accumulates with a continuation prompt"
       ("say:hi there", [], [Fresh, Continue]) (readOnce ["say \\", "hi there"])
   , check "invalid input is reported with the whole span"
-      ("noparse:[\"say \\\\\",\"???\"]", [], [Fresh, Continue]) (readOnce ["say \\", "???"])
+      ("noparse:[\"bogus \\\\\",\"???\"]", [], [Fresh, Continue]) (readOnce ["bogus \\", "???"])
   , check "EOF mid-command reports the partial span"
       ("noparse:[\"say \\\\\"]", [], [Fresh, Continue]) (readOnce ["say \\"])
   , check "EOF on a fresh prompt is EOF" ("eof", [], [Fresh]) (readOnce [])
