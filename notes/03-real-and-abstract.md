@@ -1,57 +1,69 @@
-# 3. The same REPL, real and abstract
+# 3. Real and abstract interpreters
 
-*Code: `src/Repl/Read.hs`, `src/Repl/Print.hs`, `src/Repl/Pure.hs`, `src/Repl/IO.hs`,
-`app/Main.hs`, `test/LoopSpec.hs`.*
+The same [loop](../src/Repl/Loop.hs) consumes a finite test script and an
+interactive terminal session. The important decision for a test is where to
+observe a reply. Capturing `Response` retains more information than capturing
+the final characters printed to stdout.
 
-`repl` and the DSL are fixed. What varies between a terminal and a test harness is
-the instances for the outer alphabet, and nothing else.
+## One read may need several chunks
 
-## Reading is layered
-
-R produces a *command*, not text — the Lisp division of labour: `read` yields a
-datum, `eval` never sees characters. Under `Read` sits a primitive `Raw` that
-yields one chunk of input with a prompt kind, and a `Parse i cmd` class whose
-verdict on the accumulated chunks is `Incomplete | Invalid | QuitCmd | Complete`.
-The `Read` instance is written once, generically, and loops on `Incomplete`:
+[Raw](../src/Repl/Read.hs) requests one chunk with a `Fresh` or `Continue`
+prompt. `Read` accumulates the chunks locally. `Parse` examines the accumulated
+input and returns `Incomplete`, `Invalid`, `QuitCmd` or `Complete`. The generic
+instance can therefore work over either a list or stdin.
 
 ```haskell
 instance (Interp (Raw i) m, Parse i cmd) => Interp (Read i cmd) m
 ```
 
-The buffer is local to one `Read`; the monad carries no reader state. Multiline
-input therefore lives entirely inside R — adding it changed zero lines of
-`repl`, E, P, or the Quake scheduler. `test/ReadSpec.hs` exercises it against a
-list-backed `Raw`.
+Try `take \` followed by `lamp` on the next line. The continuation prompt
+appears once and the evaluator sees one `CTake "lamp"`. EOF in that second
+position produces `NoParse` for the partial input. The next fresh EOF ends the
+loop silently. [ReadSpec](../test/ReadSpec.hs) checks both the verdict and the
+prompts. This simple implementation reparses a growing list. Large inputs
+would justify incremental parsing and an explicit size limit.
 
-## Printing is symmetric
+## Two observation points
 
-P receives a `Response i (Resp cmd)` and its `Render o cmd` instance chooses the
-output alphabet and eliminates the existential response type. `Unparsed` carries
-the whole failed span; `Failed` carries the server's error; `Bye` is a value, so a
-test can assert on it.
-
-## The two frontends
-
-| | real (`Repl.IO`) | abstract (`Repl.Pure`) |
+| Operation | [Terminal](../src/Repl/IO.hs) | [Pure](../src/Repl/Pure.hs) |
 |---|---|---|
-| monad | `IO`, or `StateT World IO` via lifting instances | `PureM i o st = StateT (Sess i o st) (Either Err)` |
-| `Raw` | prompt, `hFlush`, `isEOF`, `getLine` | pop `inputs` |
-| `Print` | `putStrLn . renderResponse . fmap render` | append `fmap render r` to `outputs` |
-| `Try` | catch every synchronous exception, `displayException`; rethrow async | run the inner `Either`, restore state on `Left` |
-| endpoint | `local` (standalone) or `withServer` (Quake) | `local` |
+| `Raw` | write and flush prompt, check EOF and read | pop one element of `inputs` |
+| `Print` | render payload, format whole response, print line | append payload-rendered `Response` to `outputs` |
+| `Try` | catch exceptions except `SomeAsyncException` | inspect `Either` and restore the old session on failure |
+| State | a live `StateT` run or a referenced host | `StateT (Sess i o st) (Either Err)` |
 
-`runSession :: Proxy cmd -> st -> [i] -> ([Response i o], st)` is a whole REPL
-session as a pure function. It is the test harness for everything in
-`test/LoopSpec.hs` and `test/WorldSpec.hs`, and it is also the honest definition
-of "abstract REPL": same loop, different partner on the outer interface.
+The renderer eliminates the existential command and reply. The surrounding
+constructors still distinguish failed parses, rejected commands and farewell.
+[Print](../src/Repl/Print.hs) supplies the default textual layout.
 
-## Running it
+For a concrete experiment, open `nix develop -c cabal repl lib:repl-theory`.
+With the modules loaded, evaluate the following in GHCi.
 
+```haskell
+:unset +m
+import Data.Proxy
+import Example.World
+import Example.Wrap
+import Repl.Pure
+import Repl.Core
+let runWorld = runSession (Proxy :: Proxy Console) world0 :: [String] -> ([Response String String], World)
+let (trace, final) = runWorld ["take sword", "take lamp", ":quit"]
+(trace, moves final, bag final)
 ```
-nix develop -c cabal run repl-theory -- standalone
-```
 
-runs frontend and server in one `StateT World IO`; the endpoint is `local`. The
-lifting instances in `Repl.IO` (`Interp (Raw i) m => Interp (Raw i) (StateT s m)`
-and likewise for `Print`, `Try`) are what let the frontend live in the server's
-own stack. Chapter 4 runs the same `repl` against a server on another thread.
+The result is `([Failed "no sword here",Answer "took lamp",Bye],1,["lamp"])`.
+The test observes a successful item transfer and one counted move after two
+attempts. [WorldSpec](../test/WorldSpec.hs) explains why this depends on the
+chosen error stack.
+
+## Where equivalence ends
+
+Matching a pure trace establishes agreement on the script and those observations.
+It cannot establish that prompts were flushed, that a thread was scheduled or
+that SQLite committed. [PracticalSpec](../test/PracticalSpec.hs) uses real
+temporary files and databases for that reason. [The smoke test](../test/smoke.py)
+exercises installed frontends. For Brick, events already deliver the input.
+It calls `runCommand` on a completed read, preserving the same response cases
+without asking the event handler to block on a second source of input.
+
+[Next, decide who schedules a command](04-quake.md).

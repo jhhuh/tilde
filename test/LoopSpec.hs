@@ -37,7 +37,7 @@ sess = runSession (Proxy :: Proxy Counter) 0
 
 -- An endpoint whose server is already gone.
 dead :: Endpoint () Counter (PureM String String Int)
-dead = Endpoint (\_ -> pure (Left serverExited))
+dead = Endpoint (\_ -> pure (Left ServerExited))
 
 tests :: [IO Bool]
 tests =
@@ -51,6 +51,10 @@ tests =
   , check "a dead server ends the session with Bye and reads no further input"
       (Right ([Bye], ["get"]))
       (fmap (\((), s) -> (outputs s, inputs s)) (runPure 0 ["get", "get"] (repl @String dead)))
+  , check "a command error named server exited does not terminate the session"
+      (Right [Failed "server exited", Bye])
+      (let ep = Endpoint (\_ -> pure (Left (CommandError "server exited"))) :: Endpoint () Counter (PureM String String Int)
+       in fmap (outputs . snd) (runPure 0 ["get", ":q"] (repl @String ep)))
   , check "renderResponse formats every case"
       ["x", "?? a b", "error: e", "bye"]
       (map renderResponse [Answer "x", Unparsed ["a", "b"], Failed "e", Bye])

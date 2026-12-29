@@ -1,31 +1,31 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
--- | L: the loop. The only REPL-specific term in the design.
-module Repl.Loop (repl) where
+module Repl.Loop (repl, runCommand) where
 
 import Prelude hiding (Read)
 import Repl.Core
 import Repl.Print
 import Repl.Read
 
--- | Read, submit, print, repeat. @i@ is not fixed by the arguments; apply it
--- explicitly: @repl \@String ep@.
+-- | Handle one completed read. An event loop can supply it without reading stdin.
+-- Nothing means silent EOF. Bye asks the frontend to stop.
+runCommand :: Monad n => Endpoint s cmd n -> ReadResult i cmd
+           -> n (Maybe (Response i (Resp cmd)))
+runCommand _ EOF = pure Nothing
+runCommand _ QuitRead = pure (Just Bye)
+runCommand _ (NoParse ls) = pure (Just (Unparsed ls))
+runCommand ep (Parsed (Some c)) = submit ep c >>= \case
+  Left ServerExited -> pure (Just Bye)
+  Left (CommandError e) -> pure (Just (Failed e))
+  Right a -> pure (Just (Answer (Resp c a)))
+
 repl :: forall i cmd n s. (Interp (Read i cmd) n, Interp (Print i cmd) n)
      => Endpoint s cmd n -> n ()
 repl ep = loop
   where
-    out :: Response i (Resp cmd) -> n ()
-    out = interp . Print
-
-    loop :: n ()
-    loop = do
-      r <- interp (Read :: Read i cmd (ReadResult i cmd))
-      case r of
-        EOF             -> pure ()
-        QuitRead        -> out Bye
-        NoParse ls      -> out (Unparsed ls) >> loop
-        Parsed (Some c) -> do
-          res <- submit ep c
-          case res of
-            -- Err is a String, so this is a convention, not a type-level distinction.
-            Left e | e == serverExited -> out Bye
-            _ -> out (either Failed (Answer . Resp c) res) >> loop
+    loop = interp (Read :: Read i cmd (ReadResult i cmd)) >>= runCommand ep >>= \case
+      Nothing -> pure ()
+      Just r -> do
+        interp (Print r)
+        case r of
+          Bye -> pure ()
+          _ -> loop

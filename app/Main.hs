@@ -4,6 +4,8 @@
 module Main (main) where
 
 import Control.Monad (forever)
+import Control.Concurrent (threadDelay)
+import Control.Monad.IO.Class (liftIO)
 import Control.Monad.State (StateT, evalStateT)
 import System.Environment (getArgs)
 import Example.Wrap
@@ -13,8 +15,13 @@ import Repl.IO ()
 import Repl.Loop
 import Repl.Quake
 
-ticker :: Client (Cmd :+: Yield) ()
-ticker = forever (send (InL Tick) >> send (InR Yield))
+data Pace r where Wait :: Pace ()
+
+instance Interp Pace (StateT World IO) where
+  interp Wait = liftIO (threadDelay 100000)
+
+ticker :: Client ((Cmd :+: Pace) :+: Yield) ()
+ticker = forever (send (InL (InL Tick)) >> send (InR Yield) >> send (InL (InR Wait)))
 
 main :: IO ()
 main = getArgs >>= \case
@@ -22,4 +29,4 @@ main = getArgs >>= \case
     evalStateT (repl @String (local :: Endpoint () Console (StateT World IO))) world0
   _ -> do
     putStrLn "world is ticking; try: look, take lamp, take \\ (multiline), :quit"
-    withServer world0 ticker $ \ep -> repl @String (restrict inject ep)
+    withServer world0 ticker $ \ep -> repl @String (restrict (InL . inject) ep)

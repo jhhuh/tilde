@@ -1,75 +1,71 @@
-# 4. A console on a running program
+# 4. Cooperative scheduling and the Quake console
 
-*Code: `src/Repl/Quake.hs`, `app/Main.hs`, `test/QuakeSpec.hs`.*
+[Quake's host loop](https://github.com/id-Software/Quake/blob/master/WinQuake/host.c#L615-L639)
+pumps input, executes buffered commands with `Cbuf_Execute` and later runs a
+server frame. The pattern we borrow is **choosing a point in the frame where
+commands may run**. The Haskell mailbox and typed replies are our own design.
 
-## Fan-in is not free
+## Two decisions
 
-A client can address many servers for nothing: interfaces have a coproduct, and a
-`Client (P :+: Q)` just issues commands from either vocabulary. The other direction
-has no canonical construction. Two clients of one server — here the running
-program and the console — must be *interleaved*, and the free monad offers no
-interleaving; something must choose whose command goes next. That something is a
-scheduler, and the X server has the same job: it serializes requests from all
-its clients.
+First choose the exposed vocabulary. A player may be allowed to request an
+action, while a developer may directly edit velocities. Then choose *when* the
+owner may act on it. These decisions are independent. A restricted command can
+still violate an invariant if applied halfway through an update. For example,
+a host could read the old velocity, accept a console edit, then overwrite it
+using the stale value.
 
-## Two independent choices
+A sum `P :+: Q` lets a single program choose between vocabularies. It supplies
+no policy for two clients competing to make the next change. For that we need
+a scheduler. Consider three implementations.
 
-"Console goes through the program" versus "console reaches the interpreter
-directly" is one axis; "who decides when" is another:
-
-| | timing: **program yields** (cooperative) | timing: **interpreter schedules** (preemptive at bind) |
-|---|---|---|
-| vocabulary: **program's own API** | Emacs, Lua-scripted applications | odd: an exposed API interrupted mid-invariant |
-| vocabulary: **sub-interface of the interpreter** | **Quake** — cvars and game commands, drained at the frame boundary | debugger / `xdotool` — full power, no consistency guarantees |
-
-Going through the program means the program must be a *server* of its exposed
-API while remaining a client of the interpreter — a `[P, Q]`-coalgebra, which an
-ordinary `Client P ()` is not. Reaching the interpreter directly leaves the
-program untouched but puts the scheduling burden on the interpreter. Both pay for
-fan-in; they pay in different places. Preemption at bind granularity is cheap
-but lets the console change `A` between a program's `x <- readA` and
-`writeB (f x)`.
-
-Quake sits in the mixed cell: sub-interface vocabulary (the console bypasses the
-game to reach engine state), program-chosen timing (the console is drained once
-per frame, when the program's invariants hold). It is powerful *and* safe, and it
-costs the program one line per frame. That is the cell implemented here.
-
-## Yield
+## 1. Reify a host program
 
 ```haskell
 data Yield r where Yield :: Yield ()
+
 ticker :: Client (Cmd :+: Yield) ()
 ticker = forever (send (InL Tick) >> send (InR Yield))
 ```
 
-The program gains one summand and one command. This is the only edit to a
-pre-existing program, and it is the only place anything transformer-like — a
-coroutine's `yield` — appears in the design. It requires the program to be a
-`Client`, i.e. to have kept its syntax (chapter 2).
+[QuakeSpec](../test/QuakeSpec.hs) uses exactly this ticker. The recursive
+interpreter in [Repl.Quake](../src/Repl/Quake.hs) handles `InL` by evaluating
+the operation. At `Yield` it drains a snapshot and checks a stop flag. The
+state flows from one step into the next in one `evalStateT` call. Two
+successive console ticks must fall in different batches because the second
+is submitted after the first reply. At least one host tick separates them.
+This gives a deterministic progress test without estimating elapsed time.
 
-## withServer
+The [demo](../app/Main.hs) adds a private `Pace` operation and sleeps 100 ms
+between frames. That delay belongs to this program. The mailbox has no target
+frame rate. A tight host loop can consume a full capability.
 
-```haskell
-withServer :: Interp cmd (StateT st IO)
-           => st -> Client (cmd :+: Yield) ()
-           -> (forall s. Endpoint s cmd (Region s) -> Region s a) -> IO a
+## 2. Use an existing callback
+
+[Gloss](../examples/App/Gloss.hs) already decides when to advance the world.
+Its update function runs `tick <$> execStateT (drain mb) f`. A separate
+terminal thread waits for replies. No syntax tree for the host is needed.
+
+```text
+terminal       enqueue A ------- wait ----- receive A ---- enqueue B
+frame thread             snapshot [A] -> answer -> tick -> snapshot [B]
 ```
 
-`Region s` is IO with a tag; the console's `Raw` and `Print` instances lift
-through it, so `repl` runs there unchanged.
+The consumer flushes a FIFO snapshot once per update. Arrivals after the
+snapshot wait for the next update. A paused frame still drains. Moving the
+pause guard outside `drain` would deadlock the very `resume` intended to
+unfreeze the game. A snapshot limits the effect of continuous arrivals, but
+its size and the cost of one command remain unbounded. An overloaded host
+needs an admission limit and a per-frame budget.
 
-`withServer` forks the program under its interpreter and hands the callback an
-endpoint backed by a mailbox: `submit` enqueues the command with a reply slot and
-blocks on the slot. The server's `Yield` handler drains the mailbox, runs each
-command in the server's own monad under `try`, fills the slots, paces the frame,
-and resumes the program. The interpreter is ambient in one `StateT World IO`, so
-the program and every drained command provably touch the same state — and the
-console reaches *that* server because it holds *that* endpoint. Server identity
-is a runtime value, like an X client's display connection; two running servers
-of the same `cmd` are two endpoints. The contract is cooperative: a program
-with no `Yield` cannot be stopped.
+## 3. Stay on the event thread
 
-`app/Main.hs` attaches the console with `repl @String (restrict inject ep)`: the
-server runs the whole DSL, the console sees `look` and `take`. Type `look` twice
-and `t=` has advanced — the world kept ticking while you typed.
+[Brick](../examples/App/Brick.hs) delivers both committed lines and ticks
+as events. Enter calls `runCommand local` and installs the returned state.
+Waiting for a mailbox that only this handler could drain would deadlock.
+The separate timer publishes to a bounded one-slot channel and drops excess
+ticks. This is a policy for animation events. Dropping operator commands
+would require a different contract.
+
+These implementations order their own state updates. None makes a sequence
+of separately submitted commands atomic. For an indivisible change, expose one
+validated operation. [Next, examine interruption and recovery](05-recovery-and-lifetimes.md).

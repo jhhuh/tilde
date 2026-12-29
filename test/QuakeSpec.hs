@@ -1,72 +1,103 @@
 module QuakeSpec (tests) where
 
-import Control.Concurrent (threadDelay)
+import Control.Concurrent
+import Control.Concurrent.STM (atomically, retry)
 import qualified Control.Exception as E
 import Control.Monad (forever)
-import Control.Monad.IO.Class (liftIO)
+import Control.Monad.State
 import Data.List (isInfixOf, isPrefixOf)
+import GHC.Conc (threadStatus, ThreadStatus (..), BlockReason (..))
 import Check
 import Example.Wrap
 import Example.World
 import Repl.Core
 import Repl.Quake
+import Repl.Mailbox
 
--- A program that was never written for a console: tick forever, yielding each frame.
 ticker :: Client (Cmd :+: Yield) ()
 ticker = forever (send (InL Tick) >> send (InR Yield))
+
+data Probe r where
+  Block :: MVar () -> MVar () -> Probe ()
+  Cleanup :: MVar () -> MVar () -> MVar () -> MVar () -> Probe ()
+  Ping :: Probe Int
+
+instance Interp Probe (StateT () IO) where
+  interp Ping = pure 42
+  interp (Block entered cleaned) = liftIO $
+    (putMVar entered () >> atomically retry) `E.finally` putMVar cleaned ()
+  interp (Cleanup started cleaning release cleaned) = liftIO $
+    (putMVar started () >> atomically retry) `E.finally`
+      (putMVar cleaning () >> takeMVar release >> putMVar cleaned ())
+
+-- The synchronous throwTo blocks until the recipient accepts the exception.
+-- Observe the sender to establish that an interruption really is pending.
+awaitThrow :: ThreadId -> IO ()
+awaitThrow tid = threadStatus tid >>= \case
+  ThreadBlocked BlockedOnException -> pure ()
+  ThreadFinished -> pure ()
+  ThreadDied -> fail "interrupter died"
+  _ -> yield >> awaitThrow tid
 
 tests :: [IO Bool]
 tests =
   [ withServer world0 ticker $ \ep -> do
       let con = restrict inject ep
       Right t1 <- submit ep Tick
-      liftIO (threadDelay 350000)
       Right t2 <- submit ep Tick
-      a <- liftIO (check "the program keeps running between console commands" True (t2 > t1 + 1))
+      a <- liftIO (check "host tick between two distinct drains" True (t2 > t1 + 1))
       Right () <- submit con (CTake "lamp")
       Right s  <- submit con CLook
       b <- liftIO (check "the console mutates the running program's state" True ("bag=[\"lamp\"]" `isInfixOf` s))
       f <- submit con (CTake "sword")
-      c <- liftIO (check "a failing console command does not kill the server" (Left "no sword here") f)
+      c <- liftIO (check "command failure" (Left (CommandError "no sword here")) f)
       again <- submit con CLook
-      d <- liftIO (check "the server is still answering after the failure" True (either (const False) (const True) again))
+      let scrub = unwords . filter (not . ("t=" `isPrefixOf`)) . words
+      d <- liftIO (check "the server answers after rollback" (Right (scrub s)) (fmap scrub again))
       pure (and [a, b, c, d])
   , withServer world0 (pure ()) $ \ep -> do
-      liftIO (threadDelay 50000)
       r <- submit ep Tick
-      liftIO (check "submitting after the program has finished reports server exit" (Left serverExited) r)
+      liftIO (check "finished host" (Left ServerExited) r)
   , do r <- withServer world0 ticker (\_ -> pure "scope ended")
-       check "withServer returns once the callback does (server stopped at Yield)" "scope ended" r
+       check "callback return stops host" "scope ended" r
   , do r <- E.try (withServer world0 ticker (\_ -> liftIO (E.throwIO (userError "callback failed")))) :: IO (Either IOError ())
-       check "a throwing callback still stops and joins the server, and rethrows" True (either (const True) (const False) r)
-  , withServer world0 ticker $ \ep -> do
-      let con = restrict inject ep
-      before <- submit con CLook
-      _      <- submit con (CTake "sword")
-      after  <- submit con CLook
-      -- compare moves=, which Take bumps before failing; scrub t=, which the frame clock moves
-      let scrub = unwords . filter (not . ("t=" `isPrefixOf`)) . words
-      liftIO (check "a failing console command leaves the world unchanged (rollback)" (fmap scrub before) (fmap scrub after))
-  , withServer world0 (send (InR Yield)) $ \ep -> do
-      -- the program yields once (draining nothing) and then ends; submitting inside its 100 ms frame
-      -- enqueues the command, which shutdown must then answer rather than strand
-      liftIO (threadDelay 20000)
-      r <- submit ep Tick
-      liftIO (check "a command that raced into the mailbox before exit is answered with server exit" (Left serverExited) r)
+       check "callback exception propagates" True (either (const True) (const False) r)
+  , withMailbox $ \mb -> do
+      answered <- atomically (enqueue mb Ping)
+      entered <- newEmptyMVar
+      cleaned <- newEmptyMVar
+      interrupted <- atomically (enqueue mb (Block entered cleaned))
+      behind <- atomically (enqueue mb Ping)
+      tid <- forkIO (evalStateT (drain mb) ())
+      takeMVar entered
+      queued <- atomically (enqueue mb Ping)
+      killThread tid
+      takeMVar cleaned
+      replies <- atomically ((,,,) <$> answered <*> interrupted <*> behind <*> queued)
+      late <- submit (endpoint mb) Ping
+      check "a cancelled drain wakes in-flight, flushed, queued and later callers"
+        ((Right 42, Left ServerExited, Left ServerExited, Left ServerExited), Left ServerExited)
+        (replies, late)
+  , do entered <- newEmptyMVar
+       cleaned <- newEmptyMVar
+       withServerGrace 10000 () (send (InL (Block entered cleaned))) $ \_ ->
+         liftIO (takeMVar entered)
+       tryTakeMVar cleaned >>= check "non-yielding host cancelled and joined before return" (Just ())
+  , do started <- newEmptyMVar
+       cleaning <- newEmptyMVar
+       release <- newEmptyMVar
+       cleaned <- newEmptyMVar
+       returned <- newEmptyMVar
+       let work = send (InL (Cleanup started cleaning release cleaned))
+       owner <- forkFinally
+         (withServerGrace 0 () work (\_ -> liftIO (takeMVar started)) >> E.allowInterrupt)
+         (\r -> do
+            done <- tryReadMVar cleaned
+            putMVar returned (either E.fromException (const Nothing) r,done))
+       takeMVar cleaning
+       killer <- forkIO (killThread owner)
+       awaitThrow killer
+       putMVar release ()
+       takeMVar returned >>= check "interruption of the owner is deferred through host cleanup"
+         (Just E.ThreadKilled,Just ())
   ]
-
--- The region now rejects escapes at the type level. Both of these fail to compile:
--- the callback's @s@ is rigid, and nothing whose type mentions it can be named
--- outside. GHC 9.10 reports the first as
---   Couldn't match type 's1' with 's'
---     Expected: Endpoint s1 Cmd (Region s)
---       Actual: Endpoint s1 Cmd (Region s1)
--- and the second as "Couldn't match type 's' with '()'".
---
--- escape :: IO (Cmd Int -> Region s (Either Err Int))
--- escape = withServer world0 (pure ()) (\ep -> pure (submit ep))
---
--- escape' :: IO ()
--- escape' = do
---   ref <- newIORef (Endpoint (\_ -> pure (Left "")) :: Endpoint () Cmd (Region ()))
---   withServer world0 (pure ()) (\ep -> liftIO (writeIORef ref (Endpoint (submit ep))))

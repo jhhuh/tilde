@@ -1,58 +1,116 @@
-# 5. Recovery, and who outlives whom
+# 5. Failure, recovery, concurrency and lifetimes
 
-*Code: `Try` instances in `src/Repl/Pure.hs`, `src/Repl/IO.hs`; `KeepM` in
-`test/WorldSpec.hs`; `withServer` in `src/Repl/Quake.hs`.*
+There are two separate questions. What can the caller learn? What has the
+application already done? Returning an error settles only the first.
 
-## A failing command must not kill the console
+## Outcomes at the boundary
 
-`Try m` makes failure a value. `local` and the Quake `drain` both run
-`try (interp c)`, so the frontend receives `Left e` and prints `Failed e`, and
-the loop continues. `Unparsed` and `Bye` never cross to the server; they are
-frontend verdicts.
-
-## Rollback or keep is a choice of stack
-
-Whether a failed command's partial effects persist is decided by where `Either`
-sits relative to the state:
-
-| stack | `try` | on failure |
+| Event | What the caller sees | What might already have happened |
 |---|---|---|
-| `StateT s (Either e)` — `PureM` | run the inner `Either`, restore `s` on `Left` | **rollback** |
-| `StateT s IO` with exceptions — `Repl.IO` | catch every synchronous exception, unwrap to the inner message, rethrow async; restore `s` on `Left` | **rollback** (state is a value) |
-| `ExceptT e (State s)` — `KeepM` in the tests | `lift . runExceptT` | **keep**: `s` has already moved on |
+| Invalid syntax | `Unparsed` | input has been consumed |
+| Command rejection | `Left (CommandError message)`, then `Failed` | interpreter-dependent effects |
+| Server gone | `Left ServerExited`, then `Bye` | a command may have committed without publishing its reply |
+| Caller cancelled | exception leaves the wait | an enqueued command can still execute |
+| Owner cancelled while draining | mailbox closes, unpublished replies observe termination | earlier replies and external writes can survive |
 
-`Take "sword"` increments `moves` before discovering there is no sword.
-`test/WorldSpec.hs` shows `moves == 0` afterwards under `PureM` and `moves == 1`
-under `KeepM`, with the same interpreter and the same failure message. The DSL
-did not choose; the monad did.
+[LoopSpec](../test/LoopSpec.hs) deliberately uses `"server exited"` as an
+ordinary command diagnostic. Constructor matching keeps the session alive.
+The public loop compresses quit and termination into `Bye`. A frontend needing
+the distinction can inspect `submit` directly.
 
-## Lifetimes are handler scopes
+[Try IO](../src/Repl/IO.hs) rethrows exceptions in the `SomeAsyncException`
+hierarchy. It converts other caught exceptions to diagnostic strings. This
+classifies by exception type. Haskell also permits `throwTo` with other types.
+An unevaluated result can raise later during rendering, outside this handler.
+The policy is broad enough to hide programming errors. For sensitive work,
+catch expected domain failures and evaluate replies to the required depth
+inside the handler.
 
-An endpoint is a handle to a server, and "lifetime" here means the *extent over
-which an interpretation is in force* — handler scope — not a runtime notion. A
-forked thread is one model; the dynamic extent of `runStateT` in the pure
-harness is another, and a `local` endpoint escaping it would be a server with no
-state behind it. The required relation is *endpoint ⊆ server ⊆ scope*.
+## A failed attempt in three stacks
 
-`withServer` enforces it with the `ST`/region pattern plus a bracket:
+`Take "sword"` increments `moves` before detecting the missing item.
 
-- **Endpoint outliving server — a type error.** The callback runs in `Region s`
-  with `s` a skolem, and `Region s` has no exit except `withServer` itself. So
-  neither `ep` nor `submit ep :: cmd r -> Region s (Either Err r)` can be
-  returned (the callback's result type may not mention `s`) or stored in
-  anything created outside the scope. Putting the tag on the *monad* is what
-  `runST` does too; a tag on the handle alone would let `submit ep`, an ordinary
-  IO function, walk out.
-- **Server outliving endpoint — impossible by construction.** When the callback
-  returns or throws, `withServer` sets a stop flag, the program halts at its next
-  `Yield`, and `withServer` waits for it.
-- **Server finishing before the frontend — runtime.** Program termination is not
-  in the type. The mailbox marks itself dead, drains and answers anything that
-  raced in with `Left serverExited`, and later submissions get the same. `repl`
-  answers `Bye` and stops; `test/QuakeSpec.hs` covers both
-  paths: a submit after the program has exited, and a submit that raced into
-  the mailbox during the program's last frame.
+| Stack | What the handler can recover | Moves afterwards |
+|---|---|---:|
+| `StateT s (Either e)` in `PureM` | initial state on `Left` | 0 |
+| `StateT s IO` in `Repl.IO` | initial value on caught failure | 0 |
+| `ExceptT e (State s)` in `KeepM` | final state including the failed attempt | 1 |
 
-Regions make scopes *nest*: nested `withServer`s are a stack of servers, each
-alive strictly inside the one below — the same shape as a transformer stack, for
-the same reason. Chapter 6 says what linear types would relax.
+[WorldSpec](../test/WorldSpec.hs) compares the two pure stacks.
+[IOSpec](../test/IOSpec.hs) changes both a state value and an `IORef` before
+throwing. Only the value rolls back. The job worker uses a SQLite transaction.
+It intentionally commits a failed attempt so a later operator can retry it.
+An operator retry after a lost reply needs an idempotency key or reconciliation
+if repeating the operation would be harmful.
+
+## Why the mailbox observes liveness
+
+[Repl.Mailbox](../src/Repl/Mailbox.hs) makes the following protocol explicit.
+
+1. In one STM transaction, check liveness, allocate a typed `TMVar` and enqueue
+   the command with that slot. If already closed, return an immediate failure.
+2. Commit. In a **second** transaction, try reading the reply `orElse` waiting
+   for liveness to become false. Waiting inside the enqueue transaction would
+   hide the very command needed to produce a reply.
+3. The single consumer takes a FIFO snapshot. It runs each command under
+   `local` and publishes each completed result. Closure marks the mailbox dead
+   and releases queued work. A fatal interruption of `drain` also closes it.
+
+A finalizer that only flushes queued requests misses the command currently
+running and the rest of a detached batch. All those callers can observe the
+same live flag. A published reply wins when both branches are ready.
+[QuakeSpec](../test/QuakeSpec.hs) uses a barrier inside an operation, queues
+more work, interrupts the consumer and checks all positions. This protocol
+does not bound the wait on a live, stalled server. It assumes one owner,
+which closes the mailbox at the end of its loop. See Harris et al.,
+[Composable Memory Transactions](https://www.microsoft.com/en-us/research/publication/composable-memory-transactions/).
+
+## The lifetime argument has two halves
+
+```haskell
+type role Region nominal representational
+
+withServer :: Interp cmd (StateT st IO)
+           => st -> Client (cmd :+: Yield) ()
+           -> (forall s. Endpoint s cmd (Region s) -> Region s a) -> IO a
+```
+
+**Static scope.** The callback must work for a fresh `s`. Its result type `a`
+is chosen outside that quantifier. The private constructor and runner keep
+clients from extracting `IO`. A phantom role would still allow `coerce` to
+retag an action for execution in a later callback. The nominal role closes
+that route. [Retag](../test/compile-fail/Retag.hs) and
+[Store](../test/compile-fail/Store.hs) test a returned action and storage in
+a preexisting reference. [The check](../test/regions.sh) first compiles both
+against a temporary copy with just the role annotation removed. This control
+rules out incidental failures such as a missing instance. See the
+[GHC role rules](https://ghc.gitlab.haskell.org/ghc/doc/users_guide/exts/roles.html)
+and Launchbury and Peyton Jones on [state threads](https://www.microsoft.com/en-us/research/publication/lazy-functional-state-threads/).
+
+A client can still package a region action existentially. It lacks a matching
+runner once the scope ends. `liftIO` can leak other references and spawn
+threads. The raw `withMailbox` adapter deliberately exposes ordinary IO handles
+with a runtime closed state. The phantom tag on `Endpoint` alone cannot enforce
+any of these properties.
+
+**Dynamic lifetime.** [withServer](../src/Repl/Quake.hs) installs cleanup
+under a mask, runs the host unmasked and signals completion in a finalizer.
+On callback return or exception it requests a stop at `Yield`, waits up to
+one second for cooperation, then requests thread cancellation and waits for
+cleanup. `withServerGrace` accepts microseconds. Use a threaded runtime for
+the timer. The shutdown section defers interruption of the joining thread.
+The grace period bounds the cooperative wait only. A masked host, a blocking
+foreign call, a computation without interruptible points, or a stuck finalizer
+can prevent return indefinitely. Early program completion also remains
+possible. A validly scoped submission can therefore report `ServerExited`.
+
+## Nesting
+
+Inside `Region outer`, `liftIO` can start another `withServer`. Its callback
+runs in `Region inner`. An outer submission has the wrong monad there.
+Lexical nesting establishes an order of cleanup but supplies no general bridge
+between the two regions. Collect a value before entering, return a result to
+the outer scope, or explicitly design a supervisor with a shared protocol.
+Even a suitable bridge would need a policy for cycles of synchronous waits.
+
+[Next, compare these choices to mathematical models](06-further-directions.md).

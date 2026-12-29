@@ -3,12 +3,12 @@ module Repl.Core
   ( Client (..), send, Interp (..), run
   , (:+:) (..)
   , Some (..), Resp (..)
-  , Err, Try (..), serverExited
+  , Err, Try (..), SubmitFailure (..)
   , Response (..)
   , Endpoint (..), local, restrict
   ) where
 
--- | A program over an interface: the freer monad. Every 'Step' is a yield point.
+-- | A program over an interface: the freer monad. Every step exposes a continuation to a scheduler.
 data Client cmd a where
   Pure :: a -> Client cmd a
   Step :: cmd r -> (r -> Client cmd a) -> Client cmd a
@@ -57,8 +57,9 @@ type Err = String
 class Monad m => Try m where
   try :: m a -> m (Either Err a)
 
-serverExited :: Err
-serverExited = "server exited"
+-- | Command diagnostics cannot be mistaken for a lifecycle event.
+data SubmitFailure = CommandError Err | ServerExited
+  deriving (Eq, Show)
 
 -- | What the frontend reports for one unit of input.
 data Response i a
@@ -69,12 +70,12 @@ data Response i a
   deriving (Eq, Show, Functor)
 
 -- | A handle to a running server of @cmd@, usable from @n@.
--- The phantom @s@ is a region tag bounding the endpoint's lifetime (spec §3.9).
-newtype Endpoint s cmd n = Endpoint { submit :: forall r. cmd r -> n (Either Err r) }
+-- The tag alone gives no lifetime guarantee. See Region in Repl.Quake.
+newtype Endpoint s cmd n = Endpoint { submit :: forall r. cmd r -> n (Either SubmitFailure r) }
 
 -- | The frontend *is* the server: submit is just interp under try.
 local :: (Interp cmd m, Try m) => Endpoint s cmd m
-local = Endpoint (try . interp)
+local = Endpoint (fmap (either (Left . CommandError) Right) . try . interp)
 
 -- | Expose a sub-vocabulary through an existing endpoint.
 restrict :: (forall r. c' r -> c r) -> Endpoint s c n -> Endpoint s c' n

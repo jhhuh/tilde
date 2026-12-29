@@ -1,85 +1,102 @@
-# 2. Wrapping a DSL that was not written for this
+# 2. Wrapping an existing DSL or application
 
-*Code: `src/Example/World.hs`, `src/Example/Wrap.hs`, `test/WorldSpec.hs`.*
+[World](../src/Example/World.hs) knows how to walk and pick things up.
+[Wrap](../src/Example/Wrap.hs) knows what a person at the terminal may ask it
+to do. Keeping these files separate makes it easy to identify the cost of
+adding a console.
 
-## What the machinery assumes the DSL is
-
-Two things, and nothing REPL-specific:
+## Start with a vocabulary
 
 ```haskell
-data Cmd r where            -- (a) the vocabulary
+data Cmd r where
   Move :: Dir -> Cmd ()
   Look :: Cmd String
   Take :: String -> Cmd ()
   Tick :: Cmd Int
-
-instance HasWorld m => Interp Cmd m where ...   -- (b) the interpreter
 ```
 
-`Example.World` is exactly this. `HasWorld` is the interpreter's own statement
-of what it needs from a monad (state access and a way to fail); the REPL never
-sees it.
+The instance `HasWorld m => Interp Cmd m` needs access to the world and a way
+to fail. The wrapper supplies those operations for `PureM` and `StateT World IO`.
+This is a particularly friendly starting point. Other applications expose less
+syntax.
 
-## The spectrum: how much of the syntax the encoding preserves
-
-"Free monad over the vocabulary" is not a claim about how a DSL was built; it is
-the *universal* type of programs over that vocabulary, and every other monad
-supporting the operations is an interpretation of it. The question for a REPL is
-how much of that syntax the given encoding lets it observe.
-
-| DSL given as | to obtain (a) + (b) | the REPL loses |
+| Starting point | What to add | What can be stepped |
 |---|---|---|
-| freer / operational (GADT + interpreter) | already there | nothing |
-| mtl class `class Monad m => MonadWorld m` | write one constructor per method; `instance MonadWorld (Client Cmd)` makes existing *polymorphic* programs into `Client Cmd` terms; the existing concrete instance is `Interp` | nothing, but the reification is by hand, and programs must be `m`-polymorphic to be stepped |
-| concrete stack `type World = StateT S IO`, operations as functions | no `Cmd` exists; the best available vocabulary is a hand list `[(String, World ())]` | stepping — so no `Yield`, so no Quake cell; only the plain REPL |
+| Existing `Client Cmd` and interpreter | choose public constructors | each exposed `Step` |
+| Class of first-order operations | a constructor per operation and an instance mapping methods to `send` | programs that can instantiate at `Client Cmd` |
+| Concrete functions over `StateT S IO` | wrap selected calls or use a dispatcher | internal steps stay opaque, existing callbacks remain available |
 
-The mtl reification is mechanical:
+For example, a small class can be reified as follows. Here `Cmd` is the
+vocabulary above.
 
 ```haskell
 class Monad m => MonadWorld m where
   look :: m String
-  take :: String -> m ()
-
-data Cmd r where Look :: Cmd String; Take :: String -> Cmd ()
+  takeItem :: String -> m ()
 
 instance MonadWorld (Client Cmd) where
   look = send Look
-  take = send . Take
+  takeItem = send . Take
 ```
 
-Any `forall m. MonadWorld m => m a` instantiates at `Client Cmd` and becomes a
-steppable program. A value already at type `StateT S IO a` has been interpreted;
-two syntactically different programs with the same behaviour are the same value,
-and nothing can recover the steps.
+A polymorphic program can instantiate at this instance when its other constraints
+permit. An operation that takes a computation as an argument, such as a scoped
+exception handler, would require more thought. A concrete action has no generic
+operation to recover its original command syntax.
 
-## Exposing a subset
-
-`Example.Wrap` exposes `look` and `take` at the console and hides `Move` and
-`Tick`. A sub-vocabulary is a GADT with an inclusion:
+## Expose a subset
 
 ```haskell
-data Console r where CLook :: Console String; CTake :: String -> Console ()
+data Console r where
+  CLook :: Console String
+  CTake :: String -> Console ()
+
 inject :: Console r -> Cmd r
+inject CLook = Look
+inject (CTake it) = Take it
 ```
 
-It can be exposed on either side of S, and both are one line:
+The inclusion preserves the reply type. The standalone interpreter delegates
+with `interp = interp . inject`. An attached console uses `restrict inject ep`
+on a full World endpoint. The paced executable adds another injection, `InL`,
+to skip its private pacing commands.
 
-- **server side** — `instance (Monad m, Interp Cmd m) => Interp Console m where interp = interp . inject`:
-  wherever the full DSL is interpreted, the subset is too. Used by the standalone REPL.
-- **endpoint side** — `restrict inject ep`: a handle to a full-`Cmd` server becomes a
-  handle to a `Console` server. Used by the Quake console, whose server runs the whole DSL.
+The wrapper recognizes `look` and `take ITEM` and decides when a backslash needs
+another line. The renderer turns a successful `CTake` into an acknowledgement
+using the item carried by the command. [WorldSpec](../test/WorldSpec.hs)
+checks that typing `move N` produces `Unparsed`. The narrower endpoint also
+prevents a Haskell caller from submitting `Move` through that route.
 
-No transformer is involved in exposure. `test/WorldSpec.hs` checks that `move N`
-typed at the console is `Unparsed`: the vocabulary boundary is the parser's.
+## When the application already has an API
 
-## The wrapper author's whole job
+Work backwards from a useful operation. Scotty's `modify` already updates a
+`TVar` through `ReaderT`. Its console parses `add 3` and invokes `modify` under
+the runner used by requests. Retrying a word-count job instead requires a
+conditional SQL update inside a transaction. Both can share a boundary.
 
-1. `instance Parse String Console` — the parser, including the multiline rule.
-2. `instance Render String Console` — the renderer.
-3. `inject`, and one of the two exposure lines above.
-4. For the Quake console only: one `Yield` per frame in the program (chapter 4).
-5. The two `HasWorld` instances that give the world a home (`PureM`,
-   `StateT World IO`) — the DSL states what it needs, the wrapper says where it
-   lives.
+```haskell
+type Dispatch = [String] -> IO String
+data Line r where
+  Line :: [String] -> Line String
+```
 
-`Example.World` is untouched.
+[App.Console](../examples/App/Console.hs) supplies this one-constructor adapter,
+adds `help` and `:quit` and translates exceptions through `Try IO`. Its generic
+parser recognizes nonempty input, so unknown commands are handler failures.
+A text dispatcher leaves arity, validation and output format to the handler.
+`words` discards runs of whitespace and offers no quoting.
+
+[Flight](../examples/App/Flight.hs) has `Status :: FlightCmd Flight` and
+`Change :: Edit -> FlightCmd ()`. The typed status lets a headless test compare
+complete simulation states without parsing rounded HUD text. This is a concrete
+reason to carry the index through a queue.
+
+## Exercise
+
+Add a read-only command for the contents of the bag. Decide whether to expose
+an existing query or add a new DSL operation. Check the pure trace, then run it
+against the ticking world. A caller retaining the original `Cmd` handle still
+has full access. Restriction attenuates one route and supplies no process-wide
+access control.
+
+[Next, run both interpretations](03-real-and-abstract.md).

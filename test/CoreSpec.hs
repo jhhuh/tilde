@@ -35,6 +35,9 @@ tests =
   , check "local endpoint answers through try" (Right 3) (evalState (submit (local :: Endpoint () Counter (State Int)) Get) 3)
   , check "restrict routes a sub-vocabulary through inject" (Right 5)
       (evalState (submit (restrict (\Get' -> Get) (local :: Endpoint () Counter (State Int))) Get') 5)
+  , let ep = local :: Endpoint () Counter (State Int)
+    in check "one ambient instance and one local endpoint, two independent states"
+         (Right 1,Right 0) (evalState (submit ep Inc >> submit ep Get) 0,evalState (submit ep Get) 0)
   , check "Response is a functor" (Answer 2 :: Response () Int) (fmap (+ 1) (Answer 1))
   ]
 

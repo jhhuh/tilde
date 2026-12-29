@@ -1,0 +1,56 @@
+--- a/examples/globalstate.hs
++++ b/examples/globalstate.hs
+@@ -7,7 +7,15 @@
+ -- is IO itself. The types of 'scottyT' and 'scottyAppT' are
+ -- general enough to allow a Scotty application to be
+ -- embedded into any MonadIO monad.
+-module Main (main) where
++-- Adapted from Andrew Farmer’s globalstate.hs. See upstream/scotty.LICENSE.
++module App.Scotty (main, attach) where
++
++import App.Console
++import Control.Concurrent.Async (race_)
++import Network.Wai (Application)
++import qualified Network.Wai.Handler.Warp as Warp
++import System.Environment (getArgs)
++import System.Exit (die)
+ 
+ import Control.Concurrent.STM
+ import Control.Monad.IO.Unlift (MonadUnliftIO(..))
+@@ -50,13 +58,32 @@
+ modify :: (AppState -> AppState) -> WebM ()
+ modify f = ask >>= liftIO . atomically . flip modifyTVar' f
+ 
+-main :: IO ()
+-main = do
++attach :: IO (Application, Dispatch)
++attach = do
+     sync <- newTVarIO defaultAppState
+         -- 'runActionToIO' is called once per action.
+-    let runActionToIO m = runReaderT (runWebM m) sync
++    let runActionToIO :: WebM a -> IO a
++        runActionToIO m = runReaderT (runWebM m) sync
+ 
+-    scottyT 3000 runActionToIO app
++    application <- scottyAppT defaultOptions runActionToIO app
++    let command ["status"] = show <$> runActionToIO (gets tickCount)
++        command ["set",n] | Just i <- readBounded n =
++            runActionToIO (modify (const (AppState i))) >> pure "ok"
++        command ["add",n] | Just i <- readBounded n =
++            runActionToIO (modify (\s -> AppState (tickCount s + i))) >> pure "ok"
++        command _ = invalid
++    pure (application,command)
++
++main :: IO ()
++main = do
++    args <- getArgs
++    port <- case args of
++        [] -> pure 3000
++        [s] | Just p <- readBounded s, p > 0, p <= 65535 -> pure p
++        _ -> die "expected a port (1..65535)"
++    (application,command) <- attach
++    let config = Warp.setHost "127.0.0.1" (Warp.setPort port Warp.defaultSettings)
++    race_ (Warp.runSettings config application) (console "status | set N | add N" command)
+ 
+ -- This app doesn't use raise/rescue, so the exception
+ -- type is ambiguous. We can fix it by putting a type

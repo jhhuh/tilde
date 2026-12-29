@@ -4,6 +4,7 @@ import qualified Control.Exception as E
 import Control.Exception (evaluate)
 import Control.Monad.State
 import Data.List (isPrefixOf)
+import Data.IORef
 import Check
 import Repl.Core
 import Repl.IO
@@ -22,4 +23,10 @@ tests =
        check "Try over StateT rolls state back on failure" (Left "x", 0) r
   , do r <- runStateT (try (modify (+ 1) :: StateT Int IO ())) 0
        check "Try over StateT keeps state on success" (Right (), 1) r
+  , do ref <- newIORef False
+       let writeThenFail :: StateT Int IO ()
+           writeThenFail = put 1 >> liftIO (writeIORef ref True) >> throwErr "late"
+       result <- runStateT (try writeThenFail) 0
+       visible <- readIORef ref
+       check "StateT rollback leaves an external write visible" ((Left "late",0),True) (result,visible)
   ]

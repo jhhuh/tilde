@@ -3,6 +3,8 @@ name:          repl-theory
 version:       0.1.0.0
 synopsis:      What a monad needs to host an automatic REPL — notes with typechecked code
 build-type:    Simple
+extra-doc-files: upstream/*.LICENSE
+extra-source-files: upstream/*.patch, test/compile-fail/*.hs, test/regions.sh
 
 common shared
   default-language:   GHC2021
@@ -14,7 +16,7 @@ library
   import:          shared
   hs-source-dirs:  src
   exposed-modules: Repl.Core Repl.Read Repl.Print Repl.Loop Repl.Pure Repl.IO
-                   Repl.Quake Example.World Example.Wrap
+                   Repl.Quake Repl.Mailbox Example.World Example.Wrap
 
 executable repl-theory
   import:         shared
@@ -28,6 +30,54 @@ test-suite spec
   type:           exitcode-stdio-1.0
   hs-source-dirs: test
   main-is:        Main.hs
-  other-modules:  Check CoreSpec ReadSpec LoopSpec IOSpec WorldSpec QuakeSpec
-  build-depends:  repl-theory
+  other-modules:  Check CoreSpec ReadSpec LoopSpec IOSpec WorldSpec QuakeSpec PracticalSpec FlightSpec HttpSpec
+  build-depends:  repl-theory, applications, temporary, directory, filepath, brick, vty, gloss,
+                  async, bytestring, http-client, http-types, warp, wai-app-static
   ghc-options:    -threaded
+
+library applications
+  import: shared
+  hs-source-dirs: examples
+  exposed-modules: App.Console App.Log App.Jobs App.Watch App.Config App.Flight App.Brick App.Gloss
+                   App.Static App.Scotty
+  build-depends: repl-theory, async, bytestring, directory, filepath, time, sqlite-simple,
+                 gloss, brick, vty, vty-crossplatform, wai, warp, wai-extra, http-types,
+                 wai-app-static ==3.1.9.1, scotty ==0.22, unliftio-core
+
+common executable-settings
+  import: shared
+  hs-source-dirs: app
+  ghc-options: -threaded
+  build-depends: applications
+
+executable log-monitor
+  import: executable-settings
+  main-is: Log.hs
+
+executable job-worker
+  import: executable-settings
+  main-is: Jobs.hs
+
+executable directory-watcher
+  import: executable-settings
+  main-is: Watch.hs
+
+executable config-service
+  import: executable-settings
+  main-is: Config.hs
+
+executable gloss-game
+  import: executable-settings
+  main-is: Gloss.hs
+
+executable brick-game
+  import: executable-settings
+  main-is: Brick.hs
+
+executable static-server
+  import: executable-settings
+  main-is: Static.hs
+
+executable scotty-console
+  import: executable-settings
+  main-is: Scotty.hs

@@ -1,52 +1,92 @@
-# 6. Further directions
+# 6. Coalgebras, polynomial functors and composition
 
-None of these are implemented; each is a paragraph on what the present design
-would gain.
+A typed request has two kinds of choice. The caller chooses a command. The
+callee chooses a reply from the set permitted by that command. This chapter
+uses a total, set-based model to separate those choices. It then asks how far
+the analogy reaches into [Core](../src/Repl/Core.hs).
 
-## Servers as state-threading coalgebras
+## Established constructions
 
-The ambient server (`Interp cmd m`) gave us identity for free and cost us the
-server as a value. The abstract picture has `Server cmd m = ∀r. cmd r → m (r, Server cmd m)`:
-state threaded explicitly, so a server can be stepped, snapshotted, replayed and
-handed two different ones to two clients when independence is wanted.
-`Endpoint` is this object in *running* form — the state lives behind the handle
-instead of in the type — which is why endpoints could be first-class without
-giving up the ambient interpreter for the DSL itself.
+Take a set `C` of commands, including their parameters. For each `c` choose
+a response set `R(c)`. A polynomial endofunctor on sets has the form
 
-## Composition: `+`, `⊗`, layers, `[P, Q]`
+```text
+P(X) = Σ c ∈ C . (R(c) → X)
+```
 
-Polynomial functors give four composition operators where transformer stacks
-give one. `+` lets a client speak several vocabularies; `⊗` puts independent
-servers side by side (two X displays) as opposed to one server for a sum
-(one display handling drawing and input, whose halves may share state);
-a lens `Q → P` or a stateful `[P, Q]`-coalgebra layers a server on another —
-the transformer case, seen from the interface side, with `lift` as the
-inclusion lens. `Repl.Read` is one such layer (server of `Read`, client of `Raw`).
+The positions are commands and the directions at a position are possible
+replies. For World, `Look` has string directions. Each `Take item` has one
+unit direction in the success-only model. Adding a failure direction would
+change that model.
 
-## Lifetimes × wiring
+A well-founded client returning a value in `A` has the usual tree description
+`μX. A + P(X)`. At a leaf return a value. At a node choose a command and
+provide a subtree for each answer. For first-order operations and the usual
+free-monad construction, assigning handlers in another monad determines the
+fold extending that assignment. The freer encoding puts the continuation in
+`Step`, so the command family itself needs no `Functor` instance.
+See [Hancock and Setzer](https://csetzer.github.io/articles/iopreprint.pdf),
+[Kiselyov and Ishii](https://okmij.org/ftp/Haskell/extensible/more.pdf) and
+[Niu and Spivak](https://arxiv.org/abs/2312.00990) for the background on
+interaction, freer encodings and polynomial functors respectively.
 
-| discipline | lifetimes | wiring | analogue |
-|---|---|---|---|
-| ambient `Interp` (transformers) | one stack | path (`lift`) | transformer stack |
-| region-tagged endpoints (this project) | tree: nested scopes | any, within a scope | `ST`, `withFile`, regions |
-| linear endpoints | any partial order the dataflow realises | any | Poly wiring diagrams |
+A deterministic total responder with state `S` can be **modelled here** by a
+coalgebra for a different endofunctor.
 
-Regions constrain *when* an interpretation is in force, not *who* may talk to it:
-within a scope any client may hold any in-scope endpoint. Linear types decouple
-lifetime from lexical scope: an endpoint lives as long as the value flows —
-created here, moved to another component, closed there — so servers may be born
-and die in any order the program's dataflow allows. That is the wiring-diagram
-picture with lifetimes attached: client/server as a means of monad composition
-whose connection topology is a graph rather than a stack. The natural next rung
-is **session types**, where a linear endpoint also carries a protocol and the
-client/server duality becomes literal type duality. Not adopted here because
-`-XLinearTypes` interacts poorly with ordinary `IO`/`StateT` code and would pull
-in `linear-base`, and the Quake example has exactly one nested lifetime.
+```text
+F(X) = Π c ∈ C . (R(c) × X)
+step : S → F(S)
+```
 
-## Stateful REPLs
+Given a state, it must handle every command and produce a reply and next
+state. The coalgebra is the map `step` together with its carrier. A final
+coalgebra, when available, classifies observable behaviours. Calling every
+implementation the final coalgebra would conflate a particular state
+representation with its semantics.
 
-The REPL here is stateless: parse and render are pure functions of one line's
-history. A REPL with `let` bindings, command history, or a prompt that reflects
-state is a *stateful translator* between the outer and inner alphabets — a
-coalgebra on `[Cmd, Text]` in Spivak's terms — and would become a fourth
-`Interp` instance carrying its own state, still invisible to `repl`.
+## Pairing by hand
+
+Let commands be `Inc` and `Get` with unit and natural-number replies.
+A state `n` maps `Inc` to `((),n+1)` and `Get` to `(n,n)`. Starting at zero,
+the [counter client](../test/CoreSpec.hs) chooses `Inc` twice and `Get` once.
+Feed each response into the corresponding continuation. The final answer
+is two. Running the same fold at a fresh zero again gives two. Reusing the
+resulting state would instead give four. This distinction is visible before
+introducing any threads.
+
+For Haskell, `Interp cmd (StateT s IO)` corresponds more closely to a family
+of functions `cmd r -> s -> IO (r,s)`. Families indexed by reply type need
+no functorial action on `cmd`. Calling every such family a natural
+transformation would require specifying functors and a naturality condition.
+Divergence, exceptions and mutable external state require additional semantics.
+The infinite ticker also lies outside the well-founded tree account above.
+
+## What composes?
+
+| Construction | Meaning in the set model | Evidence here |
+|---|---|---|
+| Coproduct `P + Q` | choose one position from either interface | `(:+:)` and its interpreter |
+| Dirichlet tensor `P ⊗ Q` | pair positions and pair their direction sets | no runtime concurrency policy follows |
+| Substitution `P ∘ Q` | choose a `P` position and a `Q` position for each possible direction | useful for a fixed second round |
+| Polynomial morphism `P → Q` | send positions forward and directions back at each position | `restrict` uses a reply-preserving map, a special case |
+
+For the last row, mapping `CLook` to `Look` sends a position forward. The
+backward function is identity on strings. A transformation from a query
+returning an entire record to one returning just its name would need a
+nontrivial backward map. The current `restrict` cannot express it directly.
+
+## Interpretation and open work
+
+A single `Read` may request an arbitrary number of `Raw` chunks. A single
+polynomial morphism with one request per position cannot explain that loop
+by itself. One can investigate a translator into a free client of `Raw` or
+an explicitly stateful machine. Equating an arbitrary monad transformer with
+a polynomial lens or an internal hom would require a precise translation and
+a proof. This repository offers examples and no such general theorem.
+
+Similarly, reifying the responder as a value would make transitions inspectable.
+It would give replay only if all relevant inputs and state were captured.
+Duplicating an immutable transition value that closes over one `TVar` would
+still address the same mutable cell.
+
+[Next, challenge the design](07-critical-review.md).

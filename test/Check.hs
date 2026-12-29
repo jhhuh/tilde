@@ -2,6 +2,7 @@ module Check (check, runTests) where
 
 import Control.Monad (unless)
 import System.Exit (exitFailure)
+import System.Timeout (timeout)
 
 check :: (Eq a, Show a) => String -> a -> a -> IO Bool
 check name expected actual
@@ -14,6 +15,8 @@ check name expected actual
 
 runTests :: [IO Bool] -> IO ()
 runTests ts = do
-  results <- sequence ts
+  results <- mapM bounded ts
   putStrLn (show (length (filter id results)) ++ "/" ++ show (length results) ++ " passed")
   unless (and results) exitFailure
+  where
+    bounded t = timeout 10000000 t >>= maybe (putStrLn "FAIL test timed out" >> pure False) pure

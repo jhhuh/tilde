@@ -7,6 +7,9 @@ import qualified LoopSpec
 import qualified IOSpec
 import qualified WorldSpec
 import qualified QuakeSpec
+import qualified PracticalSpec
+import qualified FlightSpec
+import qualified HttpSpec
 
 main :: IO ()
-main = runTests (concat [CoreSpec.tests, ReadSpec.tests, LoopSpec.tests, IOSpec.tests, WorldSpec.tests, QuakeSpec.tests])
+main = runTests (concat [CoreSpec.tests, ReadSpec.tests, LoopSpec.tests, IOSpec.tests, WorldSpec.tests, QuakeSpec.tests, PracticalSpec.tests, FlightSpec.tests, HttpSpec.tests])
