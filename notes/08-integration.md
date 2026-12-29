@@ -35,6 +35,26 @@ An application that must survive logout needs a different supervisor.
 Bracket handles outside the race, as [Jobs](../examples/App/Jobs.hs) does with
 its SQLite connection.
 
+### Hand the terminal to a nested loop
+
+The [directory watcher](../docs/apps/directory-watcher.md) lets a command run
+a second application of the same library on the calling thread.
+
+```haskell
+let dispatch [":shell"] = shell path >> rescan w id
+    dispatch ws = command w ws
+```
+
+[The shell](../examples/App/Shell.hs) runs `repl @Input (commands root)`.
+Its input type selects a new `Raw` instance and its parser passes each line
+intact to a child process. Its endpoint returns the process exit code.
+The child already writes its output to the terminal, so the printer only
+needs to report failures. The inner `QuitCmd` ends one call to `repl`.
+The outer command then returns the new file count and the original prompt
+resumes. There is always one reader of stdin. The independent polling loop
+keeps running because the outer command holds no snapshot lock during the
+nested session.
+
 ## 2. Preserve a single owner
 
 When the state is passed between callbacks, prefer handing commands to that

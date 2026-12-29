@@ -1,8 +1,18 @@
 # Work a SQLite queue
 
-The worker counts words. A payload starting with the word `fail` deliberately
-fails on the first attempt. This makes retry observable without an external
-service. It also keeps every result in the same transaction as its job.
+This worker counts the words in each queued message. How can an operator
+retry a failed job and still tell how much work it took? Follow job 1
+through a failure, a successful retry and a restart. The same SQLite row
+holds the result and the attempt count.
+
+![Retry a failed job and reopen the SQLite database](../demos/04-job-worker.svg)
+
+[Watch with source and subtitles](../demos/index.html#04-job-worker) ·
+[Terminal recording](../demos/04-job-worker.cast) · [All sessions](../demos/README.md)
+
+A payload starting with the word `fail` deliberately fails on the first
+attempt. This makes retry observable without an external service. Each
+attempt saves its result and updates the job in one transaction.
 
 ```mermaid
 flowchart LR

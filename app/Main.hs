@@ -21,12 +21,16 @@ instance Interp Pace (StateT World IO) where
   interp Wait = liftIO (threadDelay 100000)
 
 ticker :: Client ((Cmd :+: Pace) :+: Yield) ()
-ticker = forever (send (InL (InL Tick)) >> send (InR Yield) >> send (InL (InR Wait)))
+ticker = forever $ do
+  send (InL (InL Tick))
+  send (InR Yield)
+  send (InL (InR Wait))
 
 main :: IO ()
 main = getArgs >>= \case
   ["standalone"] ->
-    evalStateT (repl @String (local :: Endpoint () Console (StateT World IO))) world0
+    let ep = local :: Endpoint () Console (StateT World IO)
+    in evalStateT (repl @String ep) world0
   _ -> do
     putStrLn "world is ticking; try: look, take lamp, take \\ (multiline), :quit"
     withServer world0 ticker $ \ep -> repl @String (restrict (InL . inject) ep)

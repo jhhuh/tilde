@@ -1,5 +1,16 @@
 # Attach to warp-static
 
+The original [warp-static.hs in wai-app-static 3.1.9.1](https://hackage.haskell.org/package/wai-app-static-3.1.9.1/src/app/warp-static.hs)
+serves a directory over HTTP. Can an operator pause file service and still
+count the requests that arrive during maintenance? [The adaptation](../../examples/App/Static.hs)
+uses the middleware hook where the original passes `const id` to
+`runCommandLine`. Watch the same URL return 200, 503 and 200 again.
+
+![Turn maintenance on and off while requesting the same file](../demos/09-static-server.svg)
+
+[Watch with source and subtitles](../demos/index.html#09-static-server) ·
+[Terminal recording](../demos/09-static-server.cast) · [All sessions](../demos/README.md)
+
 Run these commands in a shell. The static server uses the upstream argument
 parser, file settings, index and MIME handling. The default host is loopback.
 Choose a dedicated root. Files served here require no authentication.

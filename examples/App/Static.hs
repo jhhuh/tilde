@@ -21,7 +21,8 @@ attach = do
                 count `seq` writeTVar state (count,b)
                 pure b
             if blocked
-              then respond (responseLBS status503 [("Content-Type","text/plain")] "maintenance\n")
+              then respond (responseLBS status503
+                [("Content-Type","text/plain")] "maintenance\n")
               else app request respond
         mode b = atomically (modifyTVar' state (\(n,_) -> (n,b))) >> pure "ok"
         command ["status"] = do
@@ -39,4 +40,6 @@ main = do
     let hostOpt s = "--host=" `isPrefixOf` s || s == "--host" || "-h" `isPrefixOf` s
         local = ["--host=127.0.0.1" | not (any hostOpt args)]
     withArgs (local ++ args) $
-        race_ (runCommandLine (const gate)) (console "status | maintenance | resume" command)
+        race_
+            (runCommandLine (const gate))
+            (console "status | maintenance | resume" command)

@@ -3,7 +3,7 @@
 -- Repl.Core, Repl.Read, Repl.Print and the DSL stay IO-free.
 -- | The real frontend: stdin/stdout instances, plus lifting through StateT
 -- so a standalone REPL can run in the server's own stack.
-module Repl.IO (DslError (..), throwErr) where
+module Repl.IO (DslError (..), throwErr, promptLine) where
 
 import qualified Control.Exception as E
 import Control.Monad.State
@@ -13,12 +13,16 @@ import Repl.Core
 import Repl.Print
 import Repl.Read
 
+-- | A text frontend can choose its own prompt and input type.
+promptLine :: String -> IO (Maybe String)
+promptLine prompt = do
+  putStr prompt
+  hFlush stdout
+  eof <- isEOF
+  if eof then pure Nothing else Just <$> getLine
+
 instance Interp (Raw String) IO where
-  interp (Raw k) = do
-    putStr (case k of Fresh -> "> "; Continue -> "... ")
-    hFlush stdout
-    eof <- isEOF
-    if eof then pure Nothing else Just <$> getLine
+  interp (Raw k) = promptLine (case k of Fresh -> "> "; Continue -> "... ")
 
 instance Render String cmd => Interp (Print String cmd) IO where
   interp (Print r) = putStrLn (renderResponse (fmap render r))

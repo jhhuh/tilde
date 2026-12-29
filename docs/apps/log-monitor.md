@@ -1,5 +1,14 @@
 # Follow a growing log
 
+The monitor follows a file while another process writes to it. Pause the
+reader to inspect errors and let the writer append two more lines. When
+reading resumes, both lines count and only the disk error matches the filter.
+
+![Filter two lines appended to a live log](../demos/03-log-monitor.svg)
+
+[Watch with source and subtitles](../demos/index.html#03-log-monitor) ·
+[Terminal recording](../demos/03-log-monitor.cast) · [All sessions](../demos/README.md)
+
 The console stays quiet until asked. A poller advances a byte cursor, preserves
 a partial final line and retains the last 20 matches. Only complete lines count.
 This keeps new messages from appearing in the middle of a typed command.

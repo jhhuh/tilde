@@ -1,10 +1,10 @@
 cabal-version: 3.0
 name:          repl-theory
 version:       0.1.0.0
-synopsis:      What a monad needs to host an automatic REPL — notes with typechecked code
+synopsis:      Tilde — In-process consoles for Haskell
 build-type:    Simple
 extra-doc-files: upstream/*.LICENSE
-extra-source-files: upstream/*.patch, test/compile-fail/*.hs, test/regions.sh
+extra-source-files: upstream/*.patch, test/compile-fail/*.hs, test/regions.sh, test/inspection/*.hs
 
 common shared
   default-language:   GHC2021
@@ -30,7 +30,7 @@ test-suite spec
   type:           exitcode-stdio-1.0
   hs-source-dirs: test
   main-is:        Main.hs
-  other-modules:  Check CoreSpec ReadSpec LoopSpec IOSpec WorldSpec QuakeSpec PracticalSpec FlightSpec HttpSpec
+  other-modules:  Check CoreSpec ReadSpec LoopSpec IOSpec WorldSpec QuakeSpec PracticalSpec FlightSpec HttpSpec SignalSpec
   build-depends:  repl-theory, applications, temporary, directory, filepath, brick, vty, gloss,
                   async, bytestring, http-client, http-types, warp, wai-app-static
   ghc-options:    -threaded
@@ -39,8 +39,9 @@ library applications
   import: shared
   hs-source-dirs: examples
   exposed-modules: App.Console App.Log App.Jobs App.Watch App.Config App.Flight App.Brick App.Gloss
-                   App.Static App.Scotty
-  build-depends: repl-theory, async, bytestring, directory, filepath, time, sqlite-simple,
+                   App.Static App.Scotty App.Signal App.Signal.Queue
+  other-modules: App.Shell
+  build-depends: repl-theory, async, bytestring, directory, filepath, process, time, sqlite-simple,
                  gloss, brick, vty, vty-crossplatform, wai, warp, wai-extra, http-types,
                  wai-app-static ==3.1.9.1, scotty ==0.22, unliftio-core
 
@@ -81,3 +82,7 @@ executable static-server
 executable scotty-console
   import: executable-settings
   main-is: Scotty.hs
+
+executable signal-console
+  import: executable-settings
+  main-is: Signal.hs

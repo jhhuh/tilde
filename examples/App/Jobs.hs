@@ -31,8 +31,12 @@ process db = withTransaction db $ do
     [] -> pure "idle"
     (i,msg,_,n,_):_ -> do
       let failing = take 1 (words msg) == ["fail"] && n == 0
-          (state,result) = if failing then ("failed","transient") else ("done",show (length (words msg)))
-      execute db "UPDATE jobs SET status=?, result=?, attempts=attempts+1 WHERE id=?" (state :: String,result,i)
+          (state,result) = if failing
+            then ("failed","transient")
+            else ("done",show (length (words msg)))
+      execute db
+        "UPDATE jobs SET status=?, result=?, attempts=attempts+1 WHERE id=?"
+        (state :: String,result,i)
       pure (format (i,msg,state,n+1,result))
 
 tick :: Worker -> IO ()
@@ -57,8 +61,10 @@ command (Worker db lock) ws = case ws of
     [op,arg] | Just i <- readBounded @Int64 arg, op `elem` ["retry","cancel"] ->
       withTransaction db $ do
         let sql = if op == "retry"
-              then "UPDATE jobs SET status='queued',result='-' WHERE id=? AND status='failed'"
-              else "UPDATE jobs SET status='cancelled' WHERE id=? AND status='queued'"
+              then "UPDATE jobs SET status='queued',result='-' \
+                   \WHERE id=? AND status='failed'"
+              else "UPDATE jobs SET status='cancelled' \
+                   \WHERE id=? AND status='queued'"
         execute db sql (Only i)
         changed <- changes db
         unless (changed == 1) (throwErr "missing job or invalid transition")

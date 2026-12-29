@@ -18,13 +18,13 @@ entries measure actual upstream diffs.
 
 | Application | Module | Lines | Console and host integration |
 |---|---|---:|---|
-| [Log](../docs/apps/log-monitor.md) | [Log.hs](../examples/App/Log.hs) | 64 | 23, lines 42–64 |
-| [Jobs](../docs/apps/job-worker.md) | [Jobs.hs](../examples/App/Jobs.hs) | 74 | 34, lines 41–74 |
-| [Directory](../docs/apps/directory-watcher.md) | [Watch.hs](../examples/App/Watch.hs) | 79 | 25, lines 55–79 |
-| [Configuration](../docs/apps/config-service.md) | [Config.hs](../examples/App/Config.hs) | 62 | 27, lines 36–62 |
-| [Gloss](../docs/apps/gloss-game.md) | [Gloss.hs](../examples/App/Gloss.hs) | 81 | 17, lines 13–19 and 72–81 |
+| [Log](../docs/apps/log-monitor.md) | [Log.hs](../examples/App/Log.hs) | 65 | 24, lines 42–65 |
+| [Jobs](../docs/apps/job-worker.md) | [Jobs.hs](../examples/App/Jobs.hs) | 80 | 36, lines 45–80 |
+| [Directory](../docs/apps/directory-watcher.md) | [Watch.hs](../examples/App/Watch.hs) | 88 | 30, lines 59–88, plus the 54-line [nested shell](../examples/App/Shell.hs) |
+| [Configuration](../docs/apps/config-service.md) | [Config.hs](../examples/App/Config.hs) | 66 | 28, lines 39–66 |
+| [Gloss](../docs/apps/gloss-game.md) | [Gloss.hs](../examples/App/Gloss.hs) | 83 | 19, lines 13–19 and 72–83 |
 | [Brick](../docs/apps/brick-game.md) | [Brick.hs](../examples/App/Brick.hs) | 83 | 24, lines 23–39 and 77–83, plus widget setup |
-| [Static](../docs/apps/static-server.md) | [Static.hs](../examples/App/Static.hs) | 42 | [38 additions and 2 deletions](../upstream/wai-app-static.patch) |
+| [Static](../docs/apps/static-server.md) | [Static.hs](../examples/App/Static.hs) | 45 | [41 additions and 2 deletions](../upstream/wai-app-static.patch) |
 | [Scotty](../docs/apps/scotty-console.md) | [Scotty.hs](../examples/App/Scotty.hs) | 105 | [32 additions and 5 deletions](../upstream/scotty.patch) |
 
 [Console.hs](../examples/App/Console.hs) contributes 66 shared lines for the

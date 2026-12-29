@@ -20,9 +20,12 @@ service = newTVarIO (Service (Config "ready" 1000) Nothing 0 "-")
 decode :: String -> Either String Config
 decode input = case sort (map (break (== '=')) (lines input)) of
   [("intervalMs",'=':n), ("message",'=':msg)]
-    | Just ms <- readBounded n, ms >= 100, ms <= 60000, not (null msg), length msg <= 80 ->
+    | Just ms <- readBounded n
+    , ms >= 100, ms <= 60000
+    , not (null msg), length msg <= 80 ->
         Right (Config msg ms)
-  _ -> Left "expected message (1..80 chars) and intervalMs (100..60000), once each"
+  _ -> Left
+    "expected message (1..80 chars) and intervalMs (100..60000), once each"
 
 describe :: Config -> String
 describe (Config msg ms) = "message=" ++ show msg ++ " intervalMs=" ++ show ms
@@ -41,7 +44,8 @@ command path ref = \case
   ["validate"] -> describe <$> candidate
   ["reload"] -> do
     next <- candidate
-    atomically $ modifyTVar' ref $ \(Service cfg _ n msg) -> Service next (Just cfg) n msg
+    atomically $ modifyTVar' ref $ \(Service cfg _ n msg) ->
+      Service next (Just cfg) n msg
     pure (describe next)
   ["restore"] -> do
     restored <- atomically $ do

@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Tilde · Terminal sessions</title>
+<style>
+:root{--bg:#0c1015;--panel:#12171e;--rule:#2d3540;--muted:#a0acb9;--ink:#f1f2ef;--hot:#ff9f6e;
+  --mono:ui-monospace,"DejaVu Sans Mono",Consolas,monospace;color:var(--ink);background:var(--bg);
+  font:15px/1.45 system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,pre{margin:0}
+button,select,a{font:inherit;color:inherit;cursor:pointer;background:none;border:0;text-decoration:none}
+button{padding:0}
+button:hover,a:hover,select:hover,summary:hover{color:var(--hot)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:3px}
+button:disabled{opacity:.28;cursor:auto}
+.symbol{stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px}
+main,nav,footer{width:min(1680px,95%);margin:0 auto}
+header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--rule);z-index:3}
+nav,.brand,.bar,.time,.keys,a,.copy,.file,footer{display:flex;align-items:center}
+nav{gap:22px;padding:19px 0}
+.brand{margin-right:auto;gap:14px}
+h1{font-size:23px;line-height:1.2;letter-spacing:-.7px;font-weight:640}
+.brand span{color:var(--muted);font-size:14px;border-left:1px solid #3a424d;padding-left:16px}
+select{padding:7px;border:1px solid #404a55;border-radius:6px;font:13px var(--mono);min-width:0}
+option{color:var(--ink);background:var(--panel)}
+#tour{font-size:14px;color:#d8e1ea;display:flex;align-items:center;gap:7px;white-space:nowrap}
+#tour:hover,#tour[aria-pressed=true]{color:var(--hot)}
+#tour svg{width:17px}
+.session{display:grid;grid-template-columns:minmax(0,1fr) minmax(670px,1.2fr);gap:24px clamp(24px,2vw,36px);
+  align-items:start;padding:34px 0 40px;border-top:1px solid var(--rule);scroll-margin-top:var(--mast)}
+.session:first-child{border:0}
+.session>*{min-width:0}
+.session:fullscreen{padding:2.5vw;background:var(--bg);overflow-y:auto;align-content:safe center}
+.intro{grid-column:1/-1;display:grid;gap:18px}
+.heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 24px}
+h2{display:flex;align-items:baseline;gap:14px;font-size:clamp(28px,2.2vw,36px);font-weight:620;
+  line-height:1.18;letter-spacing:-.7px;text-wrap:balance}
+h2::before{content:attr(data-number);color:var(--hot);font:500 .78em var(--mono)}
+.story{display:grid;grid-template-columns:1fr 1.05fr 1.1fr;gap:18px clamp(24px,2.5vw,42px)}
+.story h3{font-size:14px;font-weight:600;color:#91d9d7;margin-bottom:5px}
+.story p{font-size:clamp(17px,1.25vw,21px);line-height:1.45;color:#d1dae3;text-wrap:pretty}
+.story .about{font-size:clamp(20px,1.43vw,24px);line-height:1.35;color:var(--ink)}
+.story code{font: .91em var(--mono);color:#ffcbac}
+.reference{gap:5px 12px;flex-wrap:wrap;color:#87dfdb}
+.reference[hidden],.save-video[hidden]{display:none}
+.reference span:first-child{font-size:13px;font-weight:600;color:var(--muted)}
+.reference span:last-child::after,.location::after{content:" ↗"}
+.viewer{position:sticky;top:calc(var(--mast) + 18px)}
+.viewer:has(details[open]){position:static}
+.session:fullscreen .viewer{top:0}
+aside{font:clamp(14px,1.04vw,16px)/1.5 var(--mono)}
+.excerpt{background:var(--panel);border:1px solid var(--rule);border-radius:11px}
+.excerpt+.excerpt{margin-top:16px}
+.file{flex-wrap:wrap;gap:6px 10px;padding:12px 16px;border-bottom:1px solid var(--rule);color:var(--muted);font:12px var(--mono)}
+.kind{display:flex;gap:8px;align-items:center;font:600 14px system-ui,sans-serif;color:#c5d0da}
+.kind::before{content:"";border-radius:50%;width:8px;height:8px;border:1px solid currentColor}
+.location{display:inline;overflow-wrap:anywhere}
+.location:hover,.reference:hover span:last-child{text-decoration:underline;text-underline-offset:3px}
+.copy{margin-left:auto;gap:6px;font:12px system-ui,sans-serif}
+.copy .symbol{width:15px;height:15px}
+.excerpt pre{padding:14px 16px;color:#dce3e7;font:inherit;font-variant-ligatures:none;opacity:.78}
+pre code{display:block;font:inherit;white-space:normal}
+pre code>span{display:block;min-height:1lh;white-space:pre-wrap;overflow-wrap:anywhere;
+  padding-left:var(--hang);text-indent:calc(-1 * var(--hang))}
+.excerpt[aria-current]{border-color:#b46d49}
+.excerpt[aria-current] .kind{color:var(--hot)}
+.excerpt[aria-current] .kind::before{background:currentColor}
+.excerpt:is([aria-current],:hover,:focus-within) pre{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  .excerpt,.excerpt pre,.kind{transition:opacity .22s,border-color .22s,color .22s}
+}
+code :is(.kt,.nc,.nn,.nb){color:#83ddd9}
+code :is(.k,.kr,.ow,.o,.cp){color:#ffb388}
+code :is(.s,.sc,.mi,.mf){color:#bbe399}
+code .nf{color:#a7c9ff}
+code :is(.c1,.cm){color:var(--muted)}
+.player{overflow:hidden;position:relative;background:var(--panel);border:1px solid var(--rule);border-radius:15px}
+.screen{cursor:pointer;user-select:none}
+.screen svg{display:block;width:100%;height:auto}
+.screen .capture{display:block;width:100%;aspect-ratio:960/520;object-fit:contain;background:#091126}
+.screen .progress,.compact,.caption,.terminal-name{display:none}
+.narrow:not(.paired) .terminal-name{padding:12px 14px;display:flex;align-items:center;gap:10px;
+  font-size:16px;font-weight:600;border-bottom:1px solid var(--rule)}
+.terminal-name::before{content:">_";color:var(--hot);font:600 17px var(--mono)}
+.terminal-name::after{content:attr(data-number);margin-left:auto;color:var(--muted);font:12px var(--mono)}
+.narrow .caption{display:flex;gap:10px;border-top:1px solid var(--rule);color:#ede7dc;font-size:16px;min-height:72px;padding:12px 14px}
+.narrow .caption::before{content:"~";color:var(--hot);font:600 20px/1 var(--mono)}
+.narrow.reflow .stage{display:none}
+.narrow.reflow .compact{display:block;height:16lh;margin:14px 0;padding:0 14px;color:#dce3e7;
+  overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font:clamp(12px,3.35vw,16px)/1.5 var(--mono)}
+.paired.narrow .compact{height:7lh}
+.save-video{color:#87dfdb;margin-left:auto}
+@media(min-width:1240px){
+  .narrow.reflow .compact{font-size:clamp(14px,1.06vw,16px)}
+}
+@media(min-width:1240px) and (max-height:960px){
+  nav{padding:14px 0}
+  .session{padding-top:18px;row-gap:16px}
+  .intro{gap:10px}
+  .story h3{margin-bottom:3px}
+  .narrow.reflow .compact{height:14lh}
+  .paired.narrow .compact{height:6lh;margin:8px 0}
+  .paired .caption{min-height:58px;padding:6px 14px}
+  .paired .capture{max-height:36vh}
+}
+@media(min-width:1240px) and (max-height:820px){
+  .narrow.reflow .compact{height:11lh}
+  .narrow .caption{min-height:56px;padding:4px 14px}
+  .paired.narrow .compact{height:4lh;margin:6px 0}
+  .paired .capture{max-height:35vh}
+  .narrow+.controls .seek{margin-bottom:3px}
+}
+@media(max-width:1239px){
+  .paired .capture{max-height:50vh}
+}
+@media(min-width:640px) and (max-width:1239px){
+  .paired.narrow .compact{height:5lh}
+}
+.compact .cmd,.keys b{color:#73e0da}
+.compact .shell,.keys .external{color:#ffbf7f}
+.compact .error{color:#ff907f}
+.compact .result,.keys .nested{color:#a9e596}
+.controls{padding:0 3.7% 15px}
+.seek{position:relative;height:18px;display:flex;align-items:center;margin-bottom:8px}
+.seek div{pointer-events:none;position:absolute;inset:7px 0;height:4px;border-radius:3px;background:#39434f}
+.seek .played{background:var(--hot);width:0}
+.seek .marks{background:transparent}
+.marks i{position:absolute;width:2px;height:8px;top:-2px;background:var(--panel)}
+input{margin:0;width:100%;height:18px;appearance:none;position:relative;cursor:pointer;background:transparent}
+input::-webkit-slider-thumb{appearance:none;border:0;width:12px;height:12px;background:var(--hot);border-radius:50%}
+input::-moz-range-thumb{border:0;width:12px;height:12px;background:var(--hot);border-radius:50%}
+.bar{gap:15px;color:#dce3e7}
+.bar button{display:grid;place-items:center;width:32px;height:35px}
+.bar button[hidden]{display:none}
+.bar .play{background:var(--hot);color:#161818;border-radius:50%;width:40px;height:40px}
+.bar .play:hover{background:#ffc49d}
+.bar .play svg{fill:currentColor;stroke-width:1}
+.time{gap:8px;color:var(--muted);font:13px var(--mono)}
+.now{color:var(--ink)}
+.save{gap:6px;margin-left:auto;font:12px var(--mono)}
+.save svg{width:17px}
+.keys{gap:8px 18px;flex-wrap:wrap;padding:15px 3px;color:#acb8c5;font-size:13px}
+.keys b{font:14px var(--mono);margin-right:6px}
+details{color:var(--muted);font-size:13px;padding-left:3px}
+summary{cursor:pointer}
+details pre{margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 var(--mono)}
+footer{justify-content:space-between;flex-wrap:wrap;gap:8px;padding:22px 0 36px;border-top:1px solid var(--rule);color:var(--muted);font-size:13px}
+@media(max-width:1239px){
+  main,nav,footer{max-width:960px}
+  .session,.session:fullscreen{display:block;padding:26px 0}
+  .session:fullscreen{padding:20px}
+  .intro{margin-bottom:20px}
+  .viewer{position:static}
+  aside{margin-top:18px;font-size:clamp(14px,1.55vw,16px)}
+  .brand span{display:none}
+  nav{gap:14px}
+}
+@media(max-width:900px){
+  .story{grid-template-columns:1fr;gap:12px}
+  .story h3{margin-bottom:2px}
+  .intro{gap:14px}
+}
+@media(max-width:760px){
+  main,nav,footer{width:94%}
+  h1{font-size:18px}
+  .brand{gap:8px}
+  .brand svg{width:24px}
+  nav{flex-wrap:wrap;gap:10px 14px;padding:12px 0}
+  #jump{width:100%;order:1}
+  #tour{font-size:13px}
+  .keys{font-size:12px;gap:6px 14px}
+  h2{font-size:25px;gap:10px}
+  .story .about{font-size:18px}
+  .story p{font-size:16px}
+  .reference{font-size:14px}
+  .intro{margin-bottom:16px}
+  .file{gap:6px 10px;padding:10px 12px}
+  .location{order:1;flex-basis:100%}
+  .excerpt pre{font-size:13px;padding:12px}
+  .bar,.time{gap:5px}
+  .time{font-size:11px}
+  .bar button{width:29px}
+  .bar .play{height:34px;width:34px}
+  .controls{padding-bottom:9px}
+  .save{font-size:0;gap:0;padding:5px}
+  select{font-size:12px;padding:5px}
+  .session{padding:22px 0}
+  footer span{display:none}
+}
+@media(max-width:380px){
+  h1{font-size:16px}
+  #tour svg{display:none}
+  nav{gap:8px}
+  .bar{gap:2px}
+}
+</style>
+</head>
+<body>
+<header>
+  <nav aria-label="Terminal sessions">
+    <div class="brand">
+      <svg viewBox="0 0 36 20" width="33" height="26" aria-hidden="true"><path d="M2 10C12-12 24 32 34 10" stroke="#ff9f6e" stroke-width="4" stroke-linecap="round" fill="none"/></svg>
+      <h1>Tilde</h1><span>Terminal sessions</span>
+    </div>
+    <select id="jump" aria-label="Jump to session"></select>
+    <select id="speed" aria-label="Playback speed" title="Playback speed">
+      <option value=".5">0.5×</option><option value="1" selected>1×</option>
+      <option value="1.5">1.5×</option><option value="2">2×</option>
+    </select>
+    <button id="tour" aria-pressed="false">
+      <svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h16M3 12h10M3 19h8M17 12v9l6-4.5Z"/></svg>
+      <span>Play all</span>
+    </button>
+  </nav>
+</header>
+<main id="sessions">
+  <noscript>Open a session’s animated SVG or replay a .cast file in your terminal.</noscript>
+</main>
+<footer>
+  <a href="#01-standalone">↑ Back to top</a>
+  <span>Space to play or pause · ← → to seek · J K to change sessions</span>
+  <a id="notices" target="_blank" rel="noopener noreferrer">Upstream licenses ↗</a>
+  <div id="length"></div>
+</footer>
+
+<template id="session">
+  <article class="session">
+    <div class="intro">
+      <div class="heading">
+        <h2></h2>
+        <a class="reference" hidden target="_blank" rel="noopener noreferrer"><span></span><span></span></a>
+      </div>
+      <div class="story">
+        <div><h3>The app</h3><p class="about"></p></div>
+        <div><h3>Motivation</h3><p class="motivation"></p></div>
+        <div><h3>Why it matters</h3><p class="lesson"></p></div>
+      </div>
+    </div>
+    <div class="viewer">
+      <div class="player">
+        <div class="screen">
+          <div class="terminal-name"></div>
+          <div class="stage"></div>
+          <div class="compact"></div>
+          <p class="caption"></p>
+        </div>
+        <div class="controls">
+          <div class="seek">
+            <div></div><div class="played"></div><div class="marks"></div>
+            <input type="range" aria-label="Playback position" min="0" max="1000" value="0">
+          </div>
+          <div class="bar">
+            <button class="previous" title="Previous session" aria-label="Previous session">
+              <svg class="symbol" viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7Z"/></svg>
+            </button>
+            <button class="play" aria-label="Play" title="Play">
+              <svg class="symbol" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9Z"/></svg>
+            </button>
+            <button class="next" title="Next session" aria-label="Next session">
+              <svg class="symbol" viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg>
+            </button>
+            <div class="time"><span class="now">0:00</span> / <span class="duration"></span></div>
+            <a class="save" download title="Download the original terminal recording" aria-label="Save .cast">
+              <svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+              Save .cast
+            </a>
+            <button class="full" title="Fullscreen" aria-label="Fullscreen">
+              <svg class="symbol" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="keys" aria-label="Terminal prompts">
+        <span><b class="external">$</b>Launch or second terminal</span>
+        <span><b>&gt;</b>Console</span>
+        <span class="more" hidden><b>...</b>Continuation</span>
+        <span class="nestedKey" hidden><b class="nested">watch$</b>Nested shell</span>
+        <span class="brick" hidden><b>:</b>Open console</span>
+        <a class="save-video" hidden download>↓ Save window video</a>
+      </div>
+      <details><summary>Final terminal screen</summary><pre></pre></details>
+    </div>
+    <aside aria-label="Haskell source"></aside>
+  </article>
+</template>
+
+<template id="excerpt">
+  <section class="excerpt">
+    <div class="file">
+      <strong class="kind"></strong><a class="location" target="_blank" rel="noopener noreferrer"></a>
+      <button class="copy">
+        <svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>
+        <span aria-live="polite">Copy</span>
+      </button>
+    </div>
+    <pre><code></code></pre>
+  </section>
+</template>
+
+<script>
+const {recordings, sources, notices} = /*GALLERY*/;
+const textFile = text => URL.createObjectURL(new Blob([text], {type:'text/plain;charset=utf-8'}));
+const modules = new Map(Object.entries(sources).map(([path, text]) => [path, textFile(text)]));
+const $ = id => document.getElementById(id);
+const stamp = secs => Math.floor(secs / 60) + ':' + String(Math.floor(secs % 60)).padStart(2, '0');
+const clone = id => $(id).content.firstElementChild.cloneNode(true);
+const jump = $('jump'), tour = $('tour');
+let current = 0, playing = false, following = false, timer, last;
+let autoplay = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function excerpt(role, snippet) {
+  const panel = clone('excerpt');
+  const {label, first, last, path, html} = snippet;
+  panel.dataset.role = role;
+  panel.setAttribute('aria-label', label);
+  panel.querySelector('.kind').textContent = label;
+  const source = panel.querySelector('.location');
+  source.textContent = path + '  L' + first + '–' + last;
+  source.href = modules.get(path);
+  source.title = 'Read the full module offline';
+  source.onclick = pause;
+  const code = panel.querySelector('code');
+  // Keep real line breaks for copying and indent visual continuations on phones.
+  for (const line of html.split('\n')) {
+    const row = document.createElement('span');
+    row.innerHTML = line;
+    const indent = row.textContent.search(/\S/);
+    row.style.setProperty('--hang', Math.min(10, indent + 2) + 'ch');
+    if (code.childNodes.length) code.append('\n');
+    code.append(row);
+  }
+  const copy = panel.querySelector('.copy');
+  const status = copy.querySelector('span');
+  let reset;
+  copy.setAttribute('aria-label', 'Copy ' + label.toLowerCase() + ' code');
+  copy.onclick = async () => {
+    pause();
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      status.textContent = 'Copied';
+    } catch {
+      window.getSelection().selectAllChildren(code);
+      status.textContent = 'Selected';
+    }
+    clearTimeout(reset);
+    reset = setTimeout(() => { status.textContent = 'Copy'; }, 1800);
+  };
+  return panel;
+}
+
+function session(clip, index) {
+  const node = clone('session');
+  const find = selector => node.querySelector(selector);
+  const screen = find('.screen'), range = find('input'), button = find('.play');
+  const compact = find('.compact'), caption = find('.caption');
+  node.id = clip.id;
+  const title = find('h2');
+  title.id = 'title-' + clip.id;
+  title.textContent = clip.headline;
+  title.dataset.number = clip.id.slice(0,2);
+  node.setAttribute('aria-labelledby', title.id);
+  $('sessions').append(node);
+  jump.add(new Option(clip.id.slice(0,2) + '   ' + clip.title, clip.id));
+  find('.terminal-name').textContent = clip.title;
+  find('.terminal-name').dataset.number = title.dataset.number + ' / ' + recordings.length;
+  for (const field of ['about', 'motivation', 'lesson']) {
+    const paragraph = find('.' + field);
+    clip[field].split('`').forEach((part, i) => {
+      if (i % 2 === 0) paragraph.append(part);
+      else {
+        const code = document.createElement('code');
+        code.textContent = part;
+        paragraph.append(code);
+      }
+    });
+  }
+  find('.stage').innerHTML = clip.svg;
+  const svg = find('.stage svg');
+  const height = svg.getAttribute('height');
+  svg.classList.add('managed');
+  svg.pauseAnimations();
+  let video, fallback;
+  if (clip.video) {
+    video = document.createElement('video');
+    video.className = 'capture';
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.setAttribute('aria-label', clip.title + ' · recorded game window');
+    // Some browsers cannot decode VP9. Reuse the Markdown animation, even
+    // if the reader opened a copy of this HTML file with no files beside it.
+    video.onerror = () => {
+      video.remove();
+      video = null;
+      screen.insertAdjacentHTML('afterbegin', clip.fallback);
+      fallback = screen.firstElementChild;
+      fallback.classList.add('managed', 'capture');
+      fallback.pauseAnimations();
+      seek(position);
+    };
+    const bytes = Uint8Array.from(atob(clip.video), ch => ch.charCodeAt(0));
+    video.src = URL.createObjectURL(new Blob([bytes], {type: 'video/webm'}));
+    screen.classList.add('paired');
+    screen.prepend(video);
+    const link = find('.save-video');
+    link.href = video.src;
+    link.download = clip.id + '.webm';
+    link.hidden = false;
+  }
+  if (clip.reference) {
+    const link = find('.reference');
+    const [kind, name, url] = clip.reference;
+    link.firstElementChild.textContent = kind;
+    link.lastElementChild.textContent = name;
+    link.href = url;
+    link.hidden = false;
+    link.onclick = pause;
+  }
+  const panels = Object.entries(clip.snippets).map(([role, source]) => excerpt(role, source));
+  find('aside').append(...panels);
+  find('details pre').textContent = clip.text;
+  find('.nestedKey').hidden = clip.id !== '05-directory-watcher';
+  find('.brick').hidden = clip.id !== '08-brick-game';
+  find('.more').hidden = clip.id !== '02-ticking';
+  find('.duration').textContent = stamp(Math.round(clip.duration));
+  clip.notes.slice(1).forEach(([time]) => {
+    const mark = document.createElement('i');
+    mark.style.left = (100 * time / clip.duration) + '%';
+    find('.marks').append(mark);
+  });
+  find('.save').href = URL.createObjectURL(new Blob([clip.cast], {type: 'application/x-asciicast'}));
+  find('.save').download = clip.id + '.cast';
+  find('.previous').disabled = index === 0;
+  find('.next').disabled = index === recordings.length - 1;
+  find('.previous').onclick = () => navigate(index - 1);
+  find('.next').onclick = () => navigate(index + 1);
+  find('.full').hidden = !document.fullscreenEnabled;
+  find('.full').onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else { activate(index); node.requestFullscreen(); }
+  };
+  screen.onclick = button.onclick = () => toggle(index);
+  range.oninput = () => {
+    activate(index);
+    seek(range.value / 1000 * clip.duration);
+  };
+
+  let position = 0, activeCue = -1, narrow, compactTime = -1;
+  function layout() {
+    narrow = !!clip.video || screen.clientWidth < 620;
+    const board = !clip.compact.length;
+    screen.classList.toggle('narrow', narrow);
+    screen.classList.toggle('reflow', !board);
+    const crop = narrow && board;
+    svg.setAttribute('viewBox', crop ? '96 76 768 444' : '0 0 960 ' + height);
+    svg.setAttribute('width', crop ? 768 : 960);
+    svg.setAttribute('height', crop ? 444 : height);
+    compactTime = -1;
+    if (narrow) compactFrame();
+  }
+
+  function compactFrame() {
+    if (position < compactTime || compactTime === -1) {
+      compact.replaceChildren();
+      compactTime = -1;
+    }
+    let updated = false;
+    for (const [time, row, text] of clip.compact) {
+      if (time > position) break;
+      if (time <= compactTime) continue;
+      while (compact.children.length <= row) compact.append(document.createElement('div'));
+      const line = compact.children[row];
+      line.textContent = text;
+      line.className = /^(>|\.\.\.)/.test(text) ? 'cmd' : /^[$#]/.test(text) ? 'shell'
+        : text.startsWith('error:') ? 'error' : /^(watch\$|Landed|velocities|took )/.test(text) ? 'result' : '';
+      updated = true;
+    }
+    if (updated) compact.scrollTop = compact.scrollHeight;
+    compactTime = position;
+  }
+
+  function seek(seconds, fromVideo = false) {
+    position = Math.max(0, Math.min(clip.duration, seconds));
+    if (video && !fromVideo) video.currentTime = position;
+    // Sample inside the recorded millisecond to avoid SMIL rounding to the previous subtitle.
+    const ms = Math.floor(position * 1000 + 1e-6);
+    const sample = Math.min((ms + .5) / 1000, clip.duration - .0005);
+    svg.setCurrentTime(sample);
+    if (fallback) fallback.setCurrentTime(sample);
+    const cue = clip.notes.findLastIndex(([time]) => time <= position);
+    if (cue !== activeCue) {
+      activeCue = cue;
+      caption.textContent = clip.notes[cue][1];
+      for (const panel of panels) {
+        if (clip.focus[cue] === panel.dataset.role) panel.setAttribute('aria-current', 'step');
+        else panel.removeAttribute('aria-current');
+      }
+    }
+    if (narrow) compactFrame();
+    const frac = position / clip.duration;
+    find('.played').style.width = (100 * frac) + '%';
+    range.value = Math.round(1000 * frac);
+    const now = stamp(frac === 1 ? Math.round(position) : position);
+    find('.now').textContent = now;
+    range.setAttribute('aria-valuetext', now + ' of ' + find('.duration').textContent);
+  }
+
+  function advance(delta) {
+    // A paired terminal follows the media clock, including decode stalls.
+    // Only an explicit seek moves the video playhead.
+    if (video && !video.error) seek(video.ended ? clip.duration : video.currentTime, true);
+    else seek(position + delta);
+  }
+
+  function syncVideo(run) {
+    if (!video || video.error) return;
+    video.playbackRate = Number($('speed').value);
+    if (!run || document.hidden) video.pause();
+    else video.play().catch(error => {
+      if (error.name === 'NotAllowedError' && current === index) pause();
+    });
+  }
+
+  function showPlaying(value) {
+    syncVideo(value);
+    button.title = value ? 'Pause' : 'Play';
+    button.setAttribute('aria-label', button.title);
+    find('.play path').setAttribute('d', value ? 'M6 4h4v16H6ZM14 4h4v16h-4Z' : 'M6 3l14 9-14 9Z');
+  }
+
+  seek(0);
+  return {node, seek, advance, syncVideo, layout, showPlaying, get position(){ return position; },
+          get ended(){ return position === clip.duration; }};
+}
+
+const sessions = recordings.map(session);
+const active = () => sessions[current];
+const mast = document.querySelector('header');
+$('notices').href = textFile(notices);
+$('notices').onclick = pause;
+$('length').textContent = sessions.length + ' sessions · ' +
+  stamp(Math.round(recordings.reduce((s, v) => s + v.duration, 0)));
+
+function play(value) {
+  cancelAnimationFrame(timer);
+  playing = value;
+  active().showPlaying(value);
+  if (value) {
+    last = performance.now();
+    timer = requestAnimationFrame(tick);
+  }
+}
+
+function tick(time) {
+  if (!playing) return;
+  const delta = Math.max(0, time - last) / 1000 * Number($('speed').value);
+  last = time;
+  if (!document.hidden) active().advance(delta);
+  if (!active().ended) timer = requestAnimationFrame(tick);
+  else if (following && current + 1 < sessions.length) {
+    sessions[current + 1].seek(0);
+    navigate(current + 1);
+  } else {
+    play(false);
+    follow(false);
+  }
+}
+
+function follow(value) {
+  following = value;
+  tour.setAttribute('aria-pressed', String(value));
+  tour.querySelector('span').textContent = value ? 'Stop tour' : 'Play all';
+}
+
+function pause() {
+  autoplay = false;
+  follow(false);
+  play(false);
+}
+
+function toggle(index) {
+  if (current === index && playing) return pause();
+  autoplay = true;
+  activate(index);
+  if (active().ended) active().seek(0);
+  play(true);
+}
+
+function activate(index) {
+  if (current !== index) {
+    play(false);
+    current = index;
+    play(autoplay && !active().ended);
+  }
+  jump.selectedIndex = current;
+  history.replaceState(null, '', '#' + active().node.id);
+}
+
+async function navigate(index) {
+  if (!sessions[index]) return;
+  if (document.fullscreenElement && current !== index) await document.exitFullscreen();
+  activate(index);
+  active().node.scrollIntoView({block:'start'});
+}
+
+function openChapter() {
+  const index = recordings.findIndex(c => '#' + c.id === location.hash);
+  navigate(Math.max(0, index));
+}
+
+function layout() {
+  document.documentElement.style.setProperty('--mast', mast.offsetHeight + 'px');
+  for (const entry of sessions) entry.layout();
+}
+
+// Scrolling chooses one recording. Changing focus never scrolls the page.
+let scrollFrame;
+window.addEventListener('scroll', () => {
+  cancelAnimationFrame(scrollFrame);
+  scrollFrame = requestAnimationFrame(() => {
+    if (document.fullscreenElement) return;
+    const top = mast.offsetHeight;
+    const visibility = sessions.map(({node}) => {
+      const rect = node.getBoundingClientRect();
+      return Math.min(innerHeight, rect.bottom) - Math.max(top, rect.top);
+    });
+    const index = visibility.indexOf(Math.max(...visibility));
+    if (current !== index && visibility[index] > 0) {
+      follow(false);
+      activate(index);
+    }
+  });
+}, {passive:true});
+
+jump.onchange = () => { follow(false); navigate(jump.selectedIndex); };
+tour.onclick = () => {
+  if (following) return pause();
+  autoplay = true;
+  follow(true);
+  sessions[0].seek(0);
+  navigate(0);
+  play(true);
+};
+$('speed').onchange = () => active().syncVideo(playing);
+document.addEventListener('visibilitychange', () => {
+  last = performance.now();
+  active().syncVideo(playing);
+});
+window.addEventListener('resize', layout);
+window.addEventListener('hashchange', openChapter);
+document.addEventListener('fullscreenchange', layout);
+document.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.target.matches('input,select')) return;
+  if (event.key === ' ' && !event.target.matches('button,a,summary')) toggle(current);
+  else if (event.key === 'ArrowLeft') active().seek(active().position - 3);
+  else if (event.key === 'ArrowRight') active().seek(active().position + 3);
+  else if (event.key === 'j') navigate(current - 1);
+  else if (event.key === 'k') navigate(current + 1);
+  else return;
+  event.preventDefault();
+});
+layout();
+openChapter();
+play(autoplay);
+</script>
+</body>
+</html>

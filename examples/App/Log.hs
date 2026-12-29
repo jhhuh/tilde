@@ -48,7 +48,8 @@ command ref = \case
       "filter=" ++ show (needle s)] ++ maybe "" (" warning: " ++) (problem s)
   ["tail"] -> rows . reverse . recent <$> readMVar ref
   "filter":ws -> do
-    modifyMVar_ ref $ \s -> pure s { needle = unwords ws, hits = 0, recent = [] }
+    modifyMVar_ ref $ \s ->
+      pure s { needle = unwords ws, hits = 0, recent = [] }
     pure ("filter=" ++ show (unwords ws))
   ["pause"] -> set True "paused"
   ["resume"] -> set False "following"

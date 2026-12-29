@@ -57,6 +57,11 @@ tests =
       check "recursive scan, symlink, modification, exclusions and removal"
         ("sub/a","(empty)","+ sub/a\n~ sub/a\n- sub/a\n+ sub/a\n- sub/a",Left "expected a path below the root")
         (initial, excluded, events, bad)
+  , withSystemTempDirectory "local-only" $ \dir -> do
+      w <- W.watch dir
+      result <- try (W.command w [":shell"])
+      check "the watcher API does not expose the terminal's nested shell"
+        (Left "unknown command or arguments (try help)") result
   , withSystemTempDirectory "worker" $ \dir -> do
       let db = dir </> "queue.sqlite"
       a <- J.withWorker db $ \worker -> do

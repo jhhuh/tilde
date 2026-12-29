@@ -61,10 +61,13 @@ instance HasWorld m => Interp Cmd m where
   interp (Move d) = modifyWorld $ \w -> w { pos = step d (pos w), moves = moves w + 1 }
   interp Look     = describe <$> getWorld
   interp (Take it) = do
-    modifyWorld $ \w -> w { moves = moves w + 1 }   -- an attempt counts, even if it fails
+    -- Count the attempt before checking whether the item is here.
+    modifyWorld $ \w -> w { moves = moves w + 1 }
     w <- getWorld
     if it `elem` here w
-      then putWorld w { items = Map.adjust (delete it) (pos w) (items w), bag = it : bag w }
+      then putWorld w
+        { items = Map.adjust (delete it) (pos w) (items w)
+        , bag = it : bag w }
       else failWith ("no " ++ it ++ " here")
   interp Tick = do
     modifyWorld $ \w -> w { time = time w + 1 }

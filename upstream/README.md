@@ -7,8 +7,8 @@ These are the original Hackage release archives.
 
 | Source and credit | Archive SHA-256 (SRI) | Original file | Integration diff |
 |---|---|---|---|
-| [wai-app-static 3.1.9.1](https://hackage.haskell.org/package/wai-app-static-3.1.9.1), Michael Snoyman, [MIT notice](wai-app-static.LICENSE) | `sha256-C7gTp6CcurDQcKwHEIZ8oQOeJRgyt45MpjwTQeijvCw=` | `app/warp-static.hs` | [38 added, 2 removed](wai-app-static.patch) |
-| [Scotty 0.22](https://hackage.haskell.org/package/scotty-0.22), Andrew Farmer and contributors, [BSD-3-Clause notice](scotty.LICENSE) | `sha256-zrmYwSUCzWOciqWcW16o8mURmOYvL4bPGLi1oIe0uBw=` | `examples/globalstate.hs` | [32 added, 5 removed](scotty.patch) |
+| [wai-app-static 3.1.9.1](https://hackage.haskell.org/package/wai-app-static-3.1.9.1), Michael Snoyman, [MIT notice](wai-app-static.LICENSE) | `sha256-C7gTp6CcurDQcKwHEIZ8oQOeJRgyt45MpjwTQeijvCw=` | [app/warp-static.hs](https://hackage.haskell.org/package/wai-app-static-3.1.9.1/src/app/warp-static.hs) | [41 added, 2 removed](wai-app-static.patch) |
+| [Scotty 0.22](https://hackage.haskell.org/package/scotty-0.22), Andrew Farmer and contributors, [BSD-3-Clause notice](scotty.LICENSE) | `sha256-zrmYwSUCzWOciqWcW16o8mURmOYvL4bPGLi1oIe0uBw=` | [examples/globalstate.hs](https://hackage.haskell.org/package/scotty-0.22/src/examples/globalstate.hs) | [32 added, 5 removed](scotty.patch) |
 
 ## What changed
 

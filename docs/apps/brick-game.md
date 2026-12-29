@@ -1,5 +1,15 @@
 # Relay 07 in Brick
 
+This version of the [Gloss lander](gloss-game.md) shares one terminal
+between flight and command entry. Watch the ship keep moving while the
+pilot types `pause`. Brick handles each key as an event, so the clock can
+still advance before the pilot presses Enter.
+
+![Open the prompt in flight and land on the pad](../demos/08-brick-game.svg)
+
+[Watch with source and subtitles](../demos/index.html#08-brick-game) ·
+[Terminal recording](../demos/08-brick-game.cast) · [All sessions](../demos/README.md)
+
 Run `nix run .#brick-game` in a terminal of at least 70 columns and 24 rows.
 The ship is `A`, rocks are `O` and the landing pad is `=`. The
 [flight manual](gloss-game.md#flight-manual-for-both-games) applies here too.

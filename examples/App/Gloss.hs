@@ -74,7 +74,9 @@ main = withMailbox $ \mb -> do
   quit <- newIORef False
   putStrLn instructions
   let terminal = repl @String (endpoint mb) >> atomicWriteIORef quit True
-      step _ f = readIORef quit >>= \end -> if end then exitSuccess else frameStep mb f
+      step _ f = do
+        end <- readIORef quit
+        if end then exitSuccess else frameStep mb f
   withAsync terminal $ \worker -> do
     link worker
     playIO (InWindow "Relay 07" (960,520) (40,40)) ink 20 initial

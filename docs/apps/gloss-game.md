@@ -1,5 +1,22 @@
 # Relay 07 in a Gloss window
 
+The game window owns the ship’s position and draws the flight. A pilot
+using a separate terminal needs to change course without interrupting
+the window’s event loop. Watch the ship cross the rocks, pause above the
+green pad and descend in two stages.
+
+![The recorded Gloss window and its terminal in sync through touchdown](../demos/07-gloss-game.svg)
+
+[Watch with source and subtitles](../demos/index.html#07-gloss-game) ·
+[Window video](../demos/07-gloss-game.webm) ·
+[Terminal recording](../demos/07-gloss-game.cast) · [All sessions](../demos/README.md)
+
+The player keeps the window and terminal on one clock through pauses,
+seeks and speed changes. A `status` reply is a snapshot. While the ship
+is flying, the window keeps updating after the terminal prints that reply.
+At `step 220`, the paused game advances eleven seconds of simulated time
+in one command. The last six metres play out in real time after `resume`.
+
 Run `nix run .#gloss-game` from a terminal on a graphical desktop with OpenGL.
 Keep the terminal available. The window owns flight state, and the terminal
 can inspect or change it while the window keeps drawing.

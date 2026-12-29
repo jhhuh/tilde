@@ -1,0 +1,142 @@
+{
+  "01-standalone": {
+    "headline": "Should a failed command cost a turn?",
+    "about": "A small text adventure keeps track of nearby items, the player’s bag and a move counter.",
+    "motivation": "Picking up an item costs a move. What if the game counts the move before it discovers the sword is missing?",
+    "lesson": "The state handler rolls back the failed turn. The counter stays at zero until the player takes the lamp.",
+    "snippets": {
+      "app": ["Main app", "src/Example/World.hs", "interp (Take it)", 9],
+      "console": ["Console", "app/Main.hs", "[\"standalone\"] ->", 3],
+      "rollback": ["Rollback", "src/Repl/IO.hs", "instance Try m => Try", 4]
+    },
+    "focus": ["console", "rollback", "app"]
+  },
+  "02-ticking": {
+    "headline": "Keep the world ticking while you type",
+    "about": "The same adventure now has a clock. A worker thread advances it between player actions.",
+    "motivation": "A player can leave a command unfinished for seconds. Waiting for the next line would freeze the game.",
+    "lesson": "The worker checks its mailbox between ticks. Compare the clock before and after the two-line command.",
+    "reference": ["Inspiration", "Quake’s host loop", "https://github.com/id-Software/Quake/blob/master/WinQuake/host.c#L615-L639"],
+    "snippets": {
+      "app": ["Main app", "app/Main.hs", "ticker ::", 5],
+      "console": ["Console", "src/Example/Wrap.hs", "instance Parse String Console", 7],
+      "yield": ["Mailbox at yield", "src/Repl/Quake.hs", "go (Step (InR Yield)", 4]
+    },
+    "focus": ["app", "console", "yield"]
+  },
+  "03-log-monitor": {
+    "headline": "Pause a log reader without losing your place",
+    "about": "A monitor follows a growing file, counts complete lines and keeps the last 20 matches.",
+    "motivation": "An operator needs to inspect errors while the service keeps writing. Where should reading resume?",
+    "lesson": "The reader remembers its position in the file. Both new lines count, but only the disk error matches.",
+    "snippets": {
+      "app": ["Main app", "examples/App/Log.hs", "let input = prefix", 9],
+      "console": ["Console", "examples/App/Log.hs", "\"filter\":ws", 6]
+    },
+    "focus": ["app", "console", "app"]
+  },
+  "04-job-worker": {
+    "headline": "Retry a job without losing its history",
+    "about": "A worker takes jobs from a SQLite queue, counts the words in each message and saves the result.",
+    "motivation": "A job fails on its first attempt. Submitting it as a new job would split its history across two records.",
+    "lesson": "Retry updates the same row. After a restart, job 1 still shows two attempts and the completed result.",
+    "snippets": {
+      "app": ["Main app", "examples/App/Jobs.hs", "let failing =", 8],
+      "console": ["Console", "examples/App/Jobs.hs", "[\"step\"] | paused", 2],
+      "retry": ["Retry transaction", "examples/App/Jobs.hs", "let sql = if op", 8]
+    },
+    "focus": ["console", "retry", "app"]
+  },
+  "05-directory-watcher": {
+    "headline": "Open a shell inside a running watcher",
+    "about": "A directory watcher scans a project tree and records added, changed and removed files.",
+    "motivation": "Use `:shell` to edit a file in the watched directory while the watcher keeps scanning in the background.",
+    "lesson": "The `watch$` prompt runs a second console loop. After `exit`, the watcher remembers the edit and still ignores `build`.",
+    "snippets": {
+      "app": ["Main app", "examples/App/Watch.hs", "let dispatch [\":shell\"]", 4],
+      "console": ["Console", "examples/App/Shell.hs", "shell root = do", 6],
+      "command": ["Shell command", "examples/App/Shell.hs", "commands root = Endpoint", 6],
+      "index": ["Index exclusions", "examples/App/Watch.hs", "op:ws | op `elem`", 6]
+    },
+    "focus": ["app", "console", "command", "app", "index"]
+  },
+  "06-config-service": {
+    "headline": "What happens when a live reload fails?",
+    "about": "A service records a heartbeat. A file sets its message and the time between ticks.",
+    "motivation": "An operator wants faster updates. A typo in the file could replace working settings with an invalid interval.",
+    "lesson": "Validation happens before the swap. Rejecting 99 ms leaves the active settings and the restore point intact.",
+    "snippets": {
+      "app": ["Main app", "examples/App/Config.hs", "decode input =", 8],
+      "console": ["Console", "examples/App/Config.hs", "[\"validate\"] ->", 6],
+      "restore": ["Restore settings", "examples/App/Config.hs", "[\"restore\"] ->", 7]
+    },
+    "focus": ["console", "app", "restore"]
+  },
+  "07-gloss-game": {
+    "headline": "Fly a graphical lander from a terminal",
+    "about": "In Relay 07, a Gloss window draws the ship and advances its flight over a field of rocks.",
+    "motivation": "The pilot needs to try a descent in stages. How can the terminal steer while the window owns the simulation?",
+    "lesson": "Gloss checks its mailbox before each tick, even when paused. Watch `step 220` move the ship to six metres.",
+    "video": true,
+    "snippets": {
+      "app": ["Main app", "examples/App/Gloss.hs", "frameStep ::", 2],
+      "console": ["Console", "examples/App/Gloss.hs", "let terminal = repl", 8],
+      "step": ["Manual steps", "examples/App/Flight.hs", "StepN n |", 3],
+      "landing": ["Landing rule", "examples/App/Flight.hs", "| y' > 0", 3]
+    },
+    "focus": ["app", "console", "app", "step", "console", "landing"]
+  },
+  "08-brick-game": {
+    "headline": "Share one terminal between the game and its console",
+    "about": "The Brick version of Relay 07 draws the ship, rocks and landing pad with text characters.",
+    "motivation": "The pilot needs a prompt on the same screen. Blocking for a whole line would also stop the flight display.",
+    "lesson": "Brick handles one key at a time. The ship keeps moving as the pilot types `pause` and stops on Enter.",
+    "snippets": {
+      "app": ["Main app", "examples/App/Brick.hs", "update s event =", 2],
+      "console": ["Console", "examples/App/Brick.hs", "(Just buf, VtyEvent (V.EvKey V.KEnter", 5],
+      "step": ["Manual steps", "examples/App/Flight.hs", "StepN n |", 3],
+      "landing": ["Landing rule", "examples/App/Flight.hs", "| y' > 0", 3]
+    },
+    "focus": ["console", "app", "step", "landing"]
+  },
+  "09-static-server": {
+    "headline": "Put a running file server into maintenance mode",
+    "about": "The original `warp-static` executable serves files from a directory over HTTP using Warp.",
+    "motivation": "An operator needs to pause file service briefly and count every request, including the ones turned away.",
+    "lesson": "One middleware hook can do both. The same URL returns 200, then 503, then 200. All three visits count.",
+    "reference": ["Original app", "wai-app-static 3.1.9.1 · warp-static.hs", "https://hackage.haskell.org/package/wai-app-static-3.1.9.1/src/app/warp-static.hs"],
+    "snippets": {
+      "app": ["Main app", "examples/App/Static.hs", "withArgs (local ++ args)", 4],
+      "console": ["Console", "examples/App/Static.hs", "mode b =", 6],
+      "counter": ["Request middleware", "examples/App/Static.hs", "blocked <- atomically", 9]
+    },
+    "focus": ["app", "console", "counter"]
+  },
+  "10-scotty-console": {
+    "headline": "Give HTTP and the console the same counter",
+    "about": "Scotty’s `globalstate.hs` example lets web clients read a counter and increment it by one or two.",
+    "motivation": "An operator wants to set the live counter locally. A second copy of the state would drift away from the web app.",
+    "lesson": "Both use the same `TVar`. Set 7 at the prompt, add 2 over HTTP, then add 3 locally. The HTTP client sees 12.",
+    "reference": ["Original app", "Scotty 0.22 · globalstate.hs", "https://hackage.haskell.org/package/scotty-0.22/src/examples/globalstate.hs"],
+    "snippets": {
+      "app": ["Main app", "examples/App/Scotty.hs", "get \"/plustwo\"", 3],
+      "console": ["Console", "examples/App/Scotty.hs", "command [\"set\",n]", 4],
+      "state": ["Shared state", "examples/App/Scotty.hs", "sync <- newTVarIO", 6]
+    },
+    "focus": ["state", "app", "console"]
+  },
+  "11-signal-console": {
+    "headline": "What if a paused call needs another answer?",
+    "about": "Workers A and B each calculate a velocity from a step count and a multiplier.",
+    "motivation": "A handler wants to try a different input and ask for approval while another worker is already waiting.",
+    "lesson": "The queue serves B before A’s follow-up. With probes disabled, the same calculation runs straight through.",
+    "snippets": {
+      "app": ["Main app", "examples/App/Signal.hs", "velocity ::", 5],
+      "queue": ["FIFO queue", "examples/App/Signal/Queue.hs", "decide (Queue q)", 6],
+      "console": ["Console", "examples/App/Signal.hs", "Consult value ->", 6],
+      "approval": ["Approval channel", "examples/App/Signal.hs", "instance Channel \"accept\"", 2],
+      "plain": ["Probes off", "examples/App/Signal.hs", "plainVelocity ::", 2]
+    },
+    "focus": ["app", "queue", "console", "approval", "plain"]
+  }
+}

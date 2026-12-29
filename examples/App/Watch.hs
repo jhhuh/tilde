@@ -10,6 +10,7 @@ import Data.Time (UTCTime)
 import System.Directory
 import System.FilePath
 import App.Console
+import App.Shell (shell)
 import Repl.IO (throwErr)
 
 type Index = M.Map FilePath (UTCTime, Integer)
@@ -46,7 +47,10 @@ rescan (Watch root ref) update = modifyMVar ref $ \(Snapshot old excluded histor
                [ "~ " ++ p | (p,x) <- M.toList (M.intersection new old), M.lookup p old /= Just x ] ++
                [ "- " ++ p | p <- M.keys (old M.\\ new) ]
       journal = take 50 (reverse events ++ history)
-  length journal `seq` pure (Snapshot new omit journal Nothing, show (M.size new) ++ " files")
+      summary = case M.size new of
+        1 -> "1 file"
+        n -> show n ++ " files"
+  length journal `seq` pure (Snapshot new omit journal Nothing, summary)
 
 refresh :: Watch -> IO ()
 refresh w@(Watch _ ref) = catch (rescan w id >> pure ()) $ \(e :: IOException) ->
@@ -63,9 +67,10 @@ command w@(Watch _ ref) = \case
   ["refresh"] -> rescan w id
   op:ws | op `elem` ["exclude","include"], not (null ws) -> do
     let p = normalise (unwords ws)
+        edit = if op == "exclude" then S.insert else S.delete
     if isAbsolute p || ".." `elem` splitDirectories p || p == "."
       then throwErr "expected a path below the root"
-      else rescan w ((if op == "exclude" then S.insert else S.delete) (dropTrailingPathSeparator p))
+      else rescan w (edit (dropTrailingPathSeparator p))
   ["excluded"] -> do
     Snapshot _ omit _ _ <- readMVar ref
     pure (rows (S.toList omit))
@@ -75,5 +80,9 @@ main :: IO ()
 main = do
   path <- pathArg "."
   w <- watch path
+  let usage = "Watching " ++ path ++ " | list | changes | refresh" ++
+              " | exclude PATH | include PATH | excluded | :shell"
+  let dispatch [":shell"] = shell path >> rescan w id
+      dispatch ws = command w ws
   polling 500000 (refresh w) $
-    console ("Watching " ++ path ++ " | list | changes | refresh | exclude PATH | include PATH | excluded") (command w)
+    console usage dispatch

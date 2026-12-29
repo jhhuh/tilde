@@ -27,6 +27,20 @@ def session(name, commands, *args):
     return result.stdout
 
 
+def signals():
+    name = "signal-console"
+    plain = sp.check_output([binary(name), "plain"], text=True, timeout=10)
+    assert plain.strip() == "(16.0,22.0)", plain
+    out = session(name, "run 2\nconsult 1 5\nrun 2\nnext\nreturn 3 7.25\nnext\n"
+                        "return 4 7.25\nreturn 4 True\nnext\n")
+    assert "error: next request is #1" in out and "error: invalid output" in out
+    assert "#3 A physics.impulse 5" in out and '#4 A accept "7.25"' in out
+    assert "physics.velocity" not in out and "finished" in out
+    assert "velocities (A,B) = (Right 17.25,Right 22.0)" in out
+    closed = sp.check_output([binary(name)], input="consult 1 5\n", text=True, timeout=10)
+    assert "(Left ServerExited,Left ServerExited)" in closed
+
+
 @contextlib.contextmanager
 def running(args, **kwargs):
     with sp.Popen(args, **kwargs) as process:
@@ -50,6 +64,39 @@ def expect(fd, marker):
             raise EOFError(buf[-500:])
         buf += chunk
     return buf
+
+
+def watcher(root):
+    # Redirected scripts never gain a shell. Exercise the nested loop on a PTY.
+    out = session("directory-watcher", ":shell\nrefresh\nlist\n", root)
+    assert "error: :shell requires a terminal" in out and "1 file\n" in out
+    master, slave = pty.openpty()
+    try:
+        with running([binary("directory-watcher"), root], stdin=slave, stdout=slave,
+                     stderr=slave) as proc:
+            def send(line, prompt=b"> "):
+                os.write(master, line.encode() + b"\r")
+                return expect(master, prompt)
+
+            expect(master, b"> ")
+            assert b"0 files" in send("exclude hello.txt")
+            send(":shell", b"watch$ ")
+            assert b"error: shell exit 7" in send("exit 7", b"watch$ ")
+            send("printf 'two  words' | cat > 'new file'", b"watch$ ")
+            assert (root / "new file").read_text() == "two  words"
+            assert b"1 file\r\n" in send("exit")
+            assert b"- hello.txt\r\n+ new file" in send("changes")
+            assert b"hello.txt" in send("excluded")
+            send(":shell", b"watch$ ")
+            assert b"1 file\r\n" in send(":quit")
+            assert b"2 files" in send("include hello.txt")
+            os.write(master, b":quit\r")
+            expect(master, b"bye")
+            assert proc.wait(timeout=5) == 0
+            print("directory-watcher nested shell, failure recovery, quoting and return")
+    finally:
+        os.close(master)
+        os.close(slave)
 
 
 def brick():
@@ -144,13 +191,14 @@ def http_server(name, root):
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     (root / "hello.txt").write_text("Hello")
-    assert "1 files" in session("directory-watcher", "refresh\nlist\n", root)
+    watcher(root)
     (root / "events").write_text("alpha\nbeta\n")
     assert "lines=2" in session("log-monitor", "counts\ntail\n", root / "events")
     assert "attempts=2" in session("job-worker", "pause\nenqueue fail once\nstep\nretry 1\nstep\n", root / "queue")
     (root / "settings").write_text("message=hello\nintervalMs=200\n")
     assert 'message="ready"' in session("config-service", "validate\nreload\nrestore\n", root / "settings")
     assert "took lamp" in session("repl-theory", "take lamp\nlook\n")
+    signals()
     http_server("static-server", root)
     http_server("scotty-console", root)
     brick()

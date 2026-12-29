@@ -1,8 +1,17 @@
 # Reload a live configuration
 
-A heartbeat records a tick count and the message it last used. It reads one
-complete configuration per tick. A period change takes effect at the next
-tick, after the previous sleep.
+A heartbeat records a tick count and the last message it used. An operator
+wants to change its pace without restarting the service. Watch what happens
+when a typo sets the interval to 99 ms. The service rejects the file and
+keeps both the active settings and the previous version.
+
+![Reload settings and recover from an invalid change](../demos/06-config-service.svg)
+
+[Watch with source and subtitles](../demos/index.html#06-config-service) ·
+[Terminal recording](../demos/06-config-service.cast) · [All sessions](../demos/README.md)
+
+The heartbeat reads one complete configuration per tick. A period change
+takes effect at the next tick, after the previous sleep.
 
 ```mermaid
 flowchart LR
