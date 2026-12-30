@@ -3,7 +3,7 @@
 module Signal where
 
 import App.Signal
-import Repl.Core (Client)
+import Tilde.Core (Client)
 import Test.Inspection
 
 -- Compare the specialized host to the pre-instrumentation formula.

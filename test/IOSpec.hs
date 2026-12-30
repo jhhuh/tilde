@@ -6,8 +6,8 @@ import Control.Monad.State
 import Data.List (isPrefixOf)
 import Data.IORef
 import Check
-import Repl.Core
-import Repl.IO
+import Tilde.Core
+import Tilde.IO
 
 tests :: [IO Bool]
 tests =

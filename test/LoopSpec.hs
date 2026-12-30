@@ -3,11 +3,11 @@ module LoopSpec (tests) where
 import Control.Monad.State
 import Data.Proxy
 import Check
-import Repl.Core
-import Repl.Read (Parse (..), ParseResult (..))
-import Repl.Loop
-import Repl.Print
-import Repl.Pure
+import Tilde.Core
+import Tilde.Read (Parse (..), ParseResult (..))
+import Tilde.Loop
+import Tilde.Print
+import Tilde.Pure
 
 data Counter r where
   Inc  :: Counter ()

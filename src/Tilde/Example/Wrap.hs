@@ -2,18 +2,17 @@
 {-# OPTIONS_GHC -Wno-orphans #-}
 -- Orphans by design: the two 'HasWorld' instances say where the world lives, and
 -- that is the wrapper's job, not the DSL's.
--- | The thin wrapper that makes a subset of the World DSL REPL-able:
--- a sub-vocabulary, a parser, a renderer. Nothing in Example.World changes.
-module Example.Wrap (Console (..), inject) where
+-- | Expose selected World commands through a parser and renderer.
+module Tilde.Example.Wrap (Console (..), inject) where
 
 import Control.Monad.State
 import Data.List (isSuffixOf)
-import Example.World
-import Repl.Core
-import Repl.IO (throwErr)
-import Repl.Print
-import Repl.Pure (PureM (..), Sess (..))
-import Repl.Read (Parse (..), ParseResult (..))
+import Tilde.Core
+import Tilde.Example.World
+import Tilde.IO (throwErr)
+import Tilde.Print
+import Tilde.Pure (PureM (..), Sess (..))
+import Tilde.Read (Parse (..), ParseResult (..))
 
 -- | Exposed at the console: look and take only. No Move, no Tick.
 data Console r where
@@ -24,7 +23,7 @@ inject :: Console r -> Cmd r
 inject CLook      = Look
 inject (CTake it) = Take it
 
--- | Server-side exposure: wherever Cmd is interpreted, so is Console (spec §3.6).
+-- | Reuse the host's interpreter for each console command.
 instance (Monad m, Interp Cmd m) => Interp Console m where
   interp = interp . inject
 

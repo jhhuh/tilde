@@ -1,7 +1,7 @@
--- | P: emit what happened to one unit of input.
-module Repl.Print (Print (..), Render (..), renderResponse) where
+-- | Render a console response.
+module Tilde.Print (Print (..), Render (..), renderResponse) where
 
-import Repl.Core
+import Tilde.Core
 
 -- | Render a command's response into the output alphabet @o@.
 -- The only place the existential response type inside 'Resp' is eliminated.

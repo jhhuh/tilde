@@ -6,7 +6,7 @@ what a successful reply commits to. These choices suggest one of three paths.
 
 ## 1. Call the host's operations
 
-[App.Console](../examples/App/Console.hs) takes a dispatcher with type
+[App.Console](../../examples/App/Console.hs) takes a dispatcher with type
 `[String] -> IO String`. For a service that already exposes safe functions,
 construct the dispatcher where the resource is allocated. The following
 sketch follows the pattern used by the static server.
@@ -22,7 +22,7 @@ A request admitted before a mode change is allowed to complete. If maintenance
 had to wait for all active transfers, this implementation would need a second
 counter and a way to observe transfer completion.
 
-The same structure works with [Scotty](../examples/App/Scotty.hs).
+The same structure works with [Scotty](../../examples/App/Scotty.hs).
 Give `runActionToIO` the polymorphic signature `WebM a -> IO a`. Its HTTP use
 specializes the result to a WAI response, while the console needs an integer
 or unit. Both call the original `gets` and `modify`. An `add` operation must
@@ -32,12 +32,12 @@ would lose concurrent increments.
 Use `race_` only when either component finishing should end the other. In these
 demos EOF stops the service and a failed server start terminates the console.
 An application that must survive logout needs a different supervisor.
-Bracket handles outside the race, as [Jobs](../examples/App/Jobs.hs) does with
+Bracket handles outside the race, as [Jobs](../../examples/App/Jobs.hs) does with
 its SQLite connection.
 
 ### Hand the terminal to a nested loop
 
-The [directory watcher](../docs/apps/directory-watcher.md) lets a command run
+The [directory watcher](../apps/directory-watcher.md) lets a command run
 a second application of the same library on the calling thread.
 
 ```haskell
@@ -45,7 +45,7 @@ let dispatch [":shell"] = shell path >> rescan w id
     dispatch ws = command w ws
 ```
 
-[The shell](../examples/App/Shell.hs) runs `repl @Input (commands root)`.
+[The shell](../../examples/App/Shell.hs) runs `repl @Input (commands root)`.
 Its input type selects a new `Raw` instance and its parser passes each line
 intact to a child process. Its endpoint returns the process exit code.
 The child already writes its output to the terminal, so the printer only
@@ -58,7 +58,7 @@ nested session.
 ## 2. Preserve a single owner
 
 When the state is passed between callbacks, prefer handing commands to that
-owner. The essential call path in [Gloss](../examples/App/Gloss.hs) is
+owner. The essential call path in [Gloss](../../examples/App/Gloss.hs) is
 
 ```haskell
 -- Terminal thread
@@ -82,9 +82,9 @@ adapter is used.
 
 ## 3. Reuse the existing event loop
 
-[Brick](../examples/App/Brick.hs) keeps an optional edit buffer in the panel.
+[Brick](../../examples/App/Brick.hs) keeps an optional edit buffer in the panel.
 Keystrokes edit that buffer while timer events continue to advance the world.
-On Enter, [enter](../examples/App/Flight.hs) parses the line and runs one
+On Enter, [enter](../../examples/App/Flight.hs) parses the line and runs one
 `runCommand` against `local` under `runStateT`. It returns a reply and the next
 world. The normal Brick redraw displays both. This is safe for short operations.
 A database query would warrant a worker and a completion event instead.

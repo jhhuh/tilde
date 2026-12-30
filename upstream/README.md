@@ -38,11 +38,11 @@ git apply --numstat upstream/*.patch
 patch with zero fuzz and compares the resulting file byte for byte with the
 module in `examples/App`. It checks the license files against the releases too.
 The package check compiles those same modules and exercises both integrations
-on loopback. The flake installs the notices under `share/doc/repl-theory`.
+on loopback. The flake installs the notices under `share/doc/tilde`.
 
 Each adapted module exports `main` and `attach` so tests can access the hook
 and dispatcher. The two-line executable entry points, shared
 [console](../examples/App/Console.hs), Cabal declarations and tests are outside
 the upstream diff. Patch counts measure changed lines, including headers and
-blank lines. The [comparison](../notes/09-comparison.md) separates that metric
+blank lines. The [comparison](../docs/guide/09-comparison.md) separates that metric
 from the full example sizes.

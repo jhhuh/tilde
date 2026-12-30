@@ -5,9 +5,9 @@
     "motivation": "Picking up an item costs a move. What if the game counts the move before it discovers the sword is missing?",
     "lesson": "The state handler rolls back the failed turn. The counter stays at zero until the player takes the lamp.",
     "snippets": {
-      "app": ["Main app", "src/Example/World.hs", "interp (Take it)", 9],
+      "app": ["Main app", "src/Tilde/Example/World.hs", "interp (Take it)", 9],
       "console": ["Console", "app/Main.hs", "[\"standalone\"] ->", 3],
-      "rollback": ["Rollback", "src/Repl/IO.hs", "instance Try m => Try", 4]
+      "rollback": ["Rollback", "src/Tilde/IO.hs", "instance Try m => Try", 4]
     },
     "focus": ["console", "rollback", "app"]
   },
@@ -19,8 +19,8 @@
     "reference": ["Inspiration", "Quake’s host loop", "https://github.com/id-Software/Quake/blob/master/WinQuake/host.c#L615-L639"],
     "snippets": {
       "app": ["Main app", "app/Main.hs", "ticker ::", 5],
-      "console": ["Console", "src/Example/Wrap.hs", "instance Parse String Console", 7],
-      "yield": ["Mailbox at yield", "src/Repl/Quake.hs", "go (Step (InR Yield)", 4]
+      "console": ["Console", "src/Tilde/Example/Wrap.hs", "instance Parse String Console", 7],
+      "yield": ["Mailbox at yield", "src/Tilde/Quake.hs", "go (Step (InR Yield)", 4]
     },
     "focus": ["app", "console", "yield"]
   },

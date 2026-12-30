@@ -29,7 +29,7 @@ action completes. Also assume the parser, handler and renderer agree on the
 meaning of a command, and no outside cancellation or bottom interrupts the run.
 
 Under those assumptions the proof is by cases on one read, then induction on
-the remaining reads. Inspect [runCommand and repl](../src/Repl/Loop.hs).
+the remaining reads. Inspect [runCommand and repl](../../src/Tilde/Loop.hs).
 
 | Read | Submissions | Observable output | Next action |
 |---|---:|---|---|
@@ -43,7 +43,7 @@ the remaining reads. Inspect [runCommand and repl](../src/Repl/Loop.hs).
 Thus one read can cause at most one submission. The endpoint implementation can
 internally retry or duplicate effects. The proof says nothing about delivery at
 that lower level. A blocking `getLine` also means server exit is only noticed
-on the next submission. [LoopSpec](../test/LoopSpec.hs) checks the cases,
+on the next submission. [LoopSpec](../../test/LoopSpec.hs) checks the cases,
 including a command whose diagnostic literally says `server exited`.
 
 ## Why hide the reply type twice?
@@ -71,7 +71,7 @@ raw chunks -> Read -> Some cmd -> submit -> Either SubmitFailure r
 
 A client chooses the next command. An interpreter answers it. These roles are
 relative to the interface. For instance the reader answers `Read` by requesting
-`Raw` chunks. [Core](../src/Repl/Core.hs) gives two ways to talk about the
+`Raw` chunks. [Core](../../src/Tilde/Core.hs) gives two ways to talk about the
 inner interface.
 
 * `interp :: Interp cmd m => cmd r -> m r` uses the available instance.
@@ -82,7 +82,7 @@ inner interface.
 
 An instance chooses code. A state runner or captured reference determines which
 state the code touches. Reusing `local` in two separate `evalState` calls gives
-independent counters in [CoreSpec](../test/CoreSpec.hs). Sharing one runner in
+independent counters in [CoreSpec](../../test/CoreSpec.hs). Sharing one runner in
 the ticking world is an implementation decision that can be tested.
 
 The theorem here is intentionally small. A GUI can consume a key event without

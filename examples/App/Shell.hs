@@ -2,11 +2,11 @@
 module App.Shell (shell) where
 
 import Control.Monad (unless)
-import Repl.Core
-import Repl.IO (promptLine, throwErr)
-import Repl.Loop (repl)
-import Repl.Print (Print (..))
-import Repl.Read
+import Tilde.Core
+import Tilde.IO (promptLine, throwErr)
+import Tilde.Loop (repl)
+import Tilde.Print (Print (..))
+import Tilde.Read
 import System.Exit (ExitCode (..))
 import System.IO (hIsTerminalDevice, stdin)
 import System.Process (CreateProcess (..), StdStream (NoStream), proc, waitForProcess, withCreateProcess)

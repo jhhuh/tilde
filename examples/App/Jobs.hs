@@ -7,7 +7,7 @@ import Control.Monad (unless, void)
 import Data.Int (Int64)
 import Database.SQLite.Simple
 import App.Console
-import Repl.IO (throwErr)
+import Tilde.IO (throwErr)
 
 -- One connection owner. Pause waits for any current transaction to finish.
 data Worker = Worker Connection (MVar Bool)

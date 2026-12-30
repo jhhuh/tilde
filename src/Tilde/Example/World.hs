@@ -1,13 +1,13 @@
--- | A toy DSL: a tiny world you can walk around in. Written with no REPL in mind:
--- a vocabulary and an interpreter over whatever monad provides 'HasWorld'.
-module Example.World
+-- | A small world with movement and inventory commands.
+-- Any monad that provides 'HasWorld' can interpret them.
+module Tilde.Example.World
   ( Dir (..), Cmd (..), World (..), world0, describe
   , HasWorld (..)
   ) where
 
 import Data.List (delete)
 import qualified Data.Map.Strict as Map
-import Repl.Core
+import Tilde.Core
 
 data Dir = N | S | E | W
   deriving (Eq, Show, Read)

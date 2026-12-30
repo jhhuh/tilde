@@ -3,7 +3,7 @@ module CoreSpec (tests) where
 
 import Control.Monad.State
 import Check
-import Repl.Core
+import Tilde.Core
 
 data Counter r where
   Inc :: Counter ()

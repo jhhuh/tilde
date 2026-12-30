@@ -65,4 +65,4 @@ The central result of this study is a small reusable loop with explicit
 assumptions. The most instructive differences between examples appear at
 the boundary where that loop hands ownership back to the application.
 
-[Return to the gallery](../README.md#example-gallery).
+[Return to the gallery](../../README.md#example-gallery).

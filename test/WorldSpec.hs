@@ -5,10 +5,10 @@ import Control.Monad.State
 import qualified Data.Map.Strict as Map
 import Data.Proxy
 import Check
-import Example.Wrap
-import Example.World
-import Repl.Core
-import Repl.Pure
+import Tilde.Example.Wrap
+import Tilde.Example.World
+import Tilde.Core
+import Tilde.Pure
 
 sess :: [String] -> ([Response String String], World)
 sess = runSession (Proxy :: Proxy Console) world0

@@ -6,7 +6,7 @@ import Control.Exception (bracket, bracket_)
 import Control.Monad (forM_, when)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as M
-import Repl.Core (Client(..), SubmitFailure(..))
+import Tilde.Core (Client(..), SubmitFailure(..))
 
 type Id = Integer
 type Decision op = forall r. op r -> Either String (Client op r)

@@ -1,6 +1,6 @@
-{"version":2,"width":80,"height":24,"duration":10.889,"title":"Ticking world","command":"repl-theory","env":{"TERM":"xterm-256color"}}
+{"version":2,"width":80,"height":24,"duration":10.889,"title":"Ticking world","command":"tilde","env":{"TERM":"xterm-256color"}}
 [0.0,"m","This world ticks on its own thread. Watch the value of t."]
-[0.0,"o","\u001b[93m$ \u001b[0m\u001b[97mrepl-theory\u001b[0m\r\n"]
+[0.0,"o","\u001b[93m$ \u001b[0m\u001b[97mtilde\u001b[0m\r\n"]
 [0.36,"o","world is ticking; try: look, take lamp, take \\ (multiline), :quit\r\n> "]
 [1.22,"o","\u001b[96m"]
 [1.278,"o","l"]

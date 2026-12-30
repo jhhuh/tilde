@@ -1,10 +1,10 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
-module Repl.Loop (repl, runCommand) where
+module Tilde.Loop (repl, runCommand) where
 
 import Prelude hiding (Read)
-import Repl.Core
-import Repl.Print
-import Repl.Read
+import Tilde.Core
+import Tilde.Print
+import Tilde.Read
 
 -- | Handle one completed read. An event loop can supply it without reading stdin.
 -- Nothing means silent EOF. Bye asks the frontend to stop.

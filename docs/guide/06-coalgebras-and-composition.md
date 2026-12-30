@@ -3,7 +3,7 @@
 A typed request has two kinds of choice. The caller chooses a command. The
 callee chooses a reply from the set permitted by that command. This chapter
 uses a total, set-based model to separate those choices. It then asks how far
-the analogy reaches into [Core](../src/Repl/Core.hs).
+the analogy reaches into [Core](../../src/Tilde/Core.hs).
 
 ## Established constructions
 
@@ -48,7 +48,7 @@ representation with its semantics.
 
 Let commands be `Inc` and `Get` with unit and natural-number replies.
 A state `n` maps `Inc` to `((),n+1)` and `Get` to `(n,n)`. Starting at zero,
-the [counter client](../test/CoreSpec.hs) chooses `Inc` twice and `Get` once.
+the [counter client](../../test/CoreSpec.hs) chooses `Inc` twice and `Get` once.
 Feed each response into the corresponding continuation. The final answer
 is two. Running the same fold at a fresh zero again gives two. Reusing the
 resulting state would instead give four. This distinction is visible before

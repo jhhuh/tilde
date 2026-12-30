@@ -1,13 +1,13 @@
 -- | One state-owning consumer. Applications can drain at their own safe points.
-module Repl.Mailbox
+module Tilde.Mailbox
   ( Mailbox, withMailbox, closeMailbox, enqueue, endpoint, drain ) where
 
 import Control.Concurrent.STM
 import Control.Exception (bracket, onException)
 import Control.Monad (forM_, void)
 import Control.Monad.State
-import Repl.Core
-import Repl.IO ()
+import Tilde.Core
+import Tilde.IO ()
 
 data Pending cmd = forall r. Pending (cmd r) (TMVar (Either SubmitFailure r))
 data Mailbox cmd = Mailbox (TQueue (Pending cmd)) (TVar Bool)

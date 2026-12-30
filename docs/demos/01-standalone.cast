@@ -1,6 +1,6 @@
-{"version":2,"width":80,"height":24,"duration":12.818,"title":"Standalone world","command":"repl-theory standalone","env":{"TERM":"xterm-256color"}}
+{"version":2,"width":80,"height":24,"duration":12.818,"title":"Standalone world","command":"tilde standalone","env":{"TERM":"xterm-256color"}}
 [0.0,"m","The console owns this world. Its clock stays at zero."]
-[0.0,"o","\u001b[93m$ \u001b[0m\u001b[97mrepl-theory standalone\u001b[0m\r\n"]
+[0.0,"o","\u001b[93m$ \u001b[0m\u001b[97mtilde standalone\u001b[0m\r\n"]
 [0.36,"o","> "]
 [1.22,"o","\u001b[96m"]
 [1.278,"o","l"]

@@ -1,10 +1,10 @@
-# 7. Critical review of the abstraction
+# 7. Limits of the abstraction
 
-The original proposal used an “if and only if” claim about monads that can host
-a REPL. Its useful part is a recipe for writing one particular loop. A necessity
-claim about *all* interactive applications needs a definition of observable
-behaviour and a translation from each implementation. We have neither.
-Here are concrete attempts to break the stronger claims.
+The constraints on [`repl`](../../src/Tilde/Loop.hs) let Tilde build a
+sequential console. Do those constraints also guarantee that the console
+responds, shares the application's state and recovers from mistakes? Can a
+host provide the same behaviour with fewer requirements? The examples below
+test each claim separately.
 
 ## Are the constraints sufficient?
 
@@ -22,7 +22,7 @@ stuck = Endpoint (\_ -> atomically retry)
 Both typecheck with the imports from Core and STM. Neither offers a useful
 interactive evaluator. The second can wait indefinitely or provoke deadlock
 detection. Even a responsive handler can return stale state or silently ignore
-an edit. The [case analysis](01-thesis.md) proves a property of the loop
+an edit. The [case analysis](01-command-loop.md) proves a property of the loop
 conditional on the handlers. It gives no progress theorem for its environment.
 
 ## Are they necessary?
@@ -41,7 +41,7 @@ dispatch flag line = case words line of
 
 There is no indexed result, `Try` instance, freer program or region. The UI
 could just as well call a record of application operations. Six integrations
-use a variant of this baseline plus [a shared adapter](../examples/App/Console.hs)
+use a variant of this baseline plus [a shared adapter](../../examples/App/Console.hs)
 to reuse help, error layout and EOF handling. Brick goes further in a different
 direction. It keeps the typed command path and bypasses both terminal
 interpreters. Each is a counterexample to a different necessity claim.
@@ -59,11 +59,11 @@ interpreters. Each is a counterexample to a different necessity claim.
 
 ## Can an ambient interpreter stand for a running server?
 
-[CoreSpec](../test/CoreSpec.hs) uses one counter instance and even the *same*
+[CoreSpec](../../test/CoreSpec.hs) uses one counter instance and even the *same*
 local endpoint. It increments in one `evalState` run, reads 1 there, and
 reads 0 in another. The typeclass selects the implementation of the operations.
 Distinct invocations can still choose distinct state. Conversely, HTTP handlers
-live in different computations and share a single reference. [HttpSpec](../test/HttpSpec.hs)
+live in different computations and share a single reference. [HttpSpec](../../test/HttpSpec.hs)
 checks both sides of that positive case with parallel updates. In practice,
 trace the allocation site and the runner that carries the reference.
 
@@ -72,8 +72,8 @@ trace the allocation site and the runner that carries the reference.
 A parse error, domain rejection, host termination and cancellation have
 different consequences. The first two generally permit another line. If an
 in-flight caller sees `ServerExited` it lacks a definitive commit outcome.
-[Cancelling a drain](../test/QuakeSpec.hs) releases waiters. [The external
-write test](../test/IOSpec.hs) shows why recovery cannot imply compensation.
+[Cancelling a drain](../../test/QuakeSpec.hs) releases waiters. [The external
+write test](../../test/IOSpec.hs) shows why recovery cannot imply compensation.
 The session tests also show how changing transformer order changes visible
 state. There is no universal rollback law for `Try`.
 

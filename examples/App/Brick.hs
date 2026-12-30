@@ -11,8 +11,8 @@ import Control.Monad.IO.Class (liftIO)
 import qualified Graphics.Vty as V
 import Graphics.Vty.CrossPlatform (mkVty)
 import App.Flight
-import Repl.Core (Response (Bye))
-import Repl.Print (renderResponse)
+import Tilde.Core (Response (Bye))
+import Tilde.Print (renderResponse)
 
 data Panel = Panel { flight :: Flight, prompt :: Maybe String, message :: String }
 

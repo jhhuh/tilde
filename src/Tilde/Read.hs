@@ -1,13 +1,13 @@
--- | R: reading is layered. 'Raw' yields one chunk; 'Read' accumulates chunks until
--- the parser is satisfied. Multiline input lives entirely here.
-module Repl.Read
+-- | 'Raw' yields one chunk. 'Read' gathers chunks until the parser
+-- reaches a verdict or the input ends.
+module Tilde.Read
   ( Raw (..), PromptKind (..)
   , Parse (..), ParseResult (..)
   , Read (..), ReadResult (..)
   ) where
 
 import Prelude hiding (Read)
-import Repl.Core
+import Tilde.Core
 
 -- | The primitive: one chunk of input, shown with the given prompt. 'Nothing' is EOF.
 data Raw i r where
@@ -22,7 +22,7 @@ data ParseResult cmd = Incomplete | Invalid | QuitCmd | Complete (Some cmd)
 class Parse i cmd where
   parse :: [i] -> ParseResult cmd
 
--- | R proper: obtain a command, or report why not.
+-- | Read a command or report why reading stopped.
 data Read i cmd r where
   Read :: Read i cmd (ReadResult i cmd)
 

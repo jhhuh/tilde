@@ -31,7 +31,7 @@ A small text adventure keeps track of nearby items, the player’s bag and a mov
 
 ![Standalone world with synchronized Haskell excerpts](01-standalone.svg)
 
-[Implementation](../../src/Example/World.hs) · [Open in player](index.html#01-standalone) · [Terminal recording](01-standalone.cast)
+[Implementation](../../src/Tilde/Example/World.hs) · [Open in player](index.html#01-standalone) · [Terminal recording](01-standalone.cast)
 
 ## 02 · Keep the world ticking while you type
 

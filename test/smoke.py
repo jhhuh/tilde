@@ -197,7 +197,7 @@ with tempfile.TemporaryDirectory() as folder:
     assert "attempts=2" in session("job-worker", "pause\nenqueue fail once\nstep\nretry 1\nstep\n", root / "queue")
     (root / "settings").write_text("message=hello\nintervalMs=200\n")
     assert 'message="ready"' in session("config-service", "validate\nreload\nrestore\n", root / "settings")
-    assert "took lamp" in session("repl-theory", "take lamp\nlook\n")
+    assert "took lamp" in session("tilde", "take lamp\nlook\n")
     signals()
     http_server("static-server", root)
     http_server("scotty-console", root)

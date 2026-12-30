@@ -8,7 +8,7 @@ import qualified App.Config as C
 import qualified App.Jobs as J
 import qualified App.Log as L
 import qualified App.Watch as W
-import Repl.Core (try)
+import Tilde.Core (try)
 import Check
 
 tests :: [IO Bool]

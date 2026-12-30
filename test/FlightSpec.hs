@@ -9,8 +9,8 @@ import Data.List (isInfixOf)
 import App.Flight
 import qualified App.Brick as B
 import qualified App.Gloss as GL
-import Repl.Mailbox
-import Repl.Core (Response (Failed))
+import Tilde.Mailbox
+import Tilde.Core (Response (Failed))
 import Check
 
 type Event = BrickEvent () ()

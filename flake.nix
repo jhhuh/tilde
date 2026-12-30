@@ -20,7 +20,7 @@
           source = lib.fileset.toSource {
             root = ./.;
             fileset = lib.fileset.unions [
-              ./repl-theory.cabal ./src ./app ./examples ./test ./upstream
+              ./tilde.cabal ./src ./app ./examples ./test ./upstream
             ];
           };
           guiTools = lib.optionals pkgs.stdenv.hostPlatform.isLinux [
@@ -40,7 +40,7 @@
             '';
           };
           package = hs.mkDerivation {
-            pname = "repl-theory";
+            pname = "tilde";
             description = projectTitle;
             version = "0.1.0.0";
             src = source;
@@ -53,19 +53,19 @@
             doHaddock = false;
             buildTools = [ pkgs.makeWrapper ];
             postInstall = ''
-              install -Dm644 -t "$out/share/doc/repl-theory" upstream/*.LICENSE
+              install -Dm644 -t "$out/share/doc/tilde" upstream/*.LICENSE
               wrapProgram "$out/bin/directory-watcher" --prefix PATH : ${lib.makeBinPath [ pkgs.bash ]}
             '';
-            mainProgram = "repl-theory";
+            mainProgram = "tilde";
           };
           names = [
-            "repl-theory" "log-monitor" "job-worker" "directory-watcher"
+            "tilde" "log-monitor" "job-worker" "directory-watcher"
             "config-service" "gloss-game" "brick-game" "static-server" "scotty-console"
             "signal-console"
           ];
           app = name: {
             type = "app";
-            meta.description = if name == "repl-theory" then projectTitle else "Tilde — ${name}";
+            meta.description = if name == "tilde" then projectTitle else "Tilde — ${name}";
             program = "${package}/bin/${name}";
           };
           check = name: tools: script: pkgs.runCommand name {
@@ -78,9 +78,9 @@
             touch $out
           '';
         in {
-          packages = { default = package; repl-theory = package; };
+          packages = { default = package; tilde = package; };
           apps = lib.genAttrs names app // {
-            default = app "repl-theory";
+            default = app "tilde";
             demos = {
               type = "app";
               meta.description = "Replay Tilde’s terminal sessions";

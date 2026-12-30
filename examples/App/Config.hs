@@ -7,7 +7,7 @@ import Control.Monad (forever)
 import Data.List (sort)
 import System.IO (readFile')
 import App.Console
-import Repl.IO (throwErr)
+import Tilde.IO (throwErr)
 
 data Config = Config String !Int
 data Service = Service Config (Maybe Config) !Integer String

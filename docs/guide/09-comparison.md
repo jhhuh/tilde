@@ -18,18 +18,18 @@ entries measure actual upstream diffs.
 
 | Application | Module | Lines | Console and host integration |
 |---|---|---:|---|
-| [Log](../docs/apps/log-monitor.md) | [Log.hs](../examples/App/Log.hs) | 65 | 24, lines 42–65 |
-| [Jobs](../docs/apps/job-worker.md) | [Jobs.hs](../examples/App/Jobs.hs) | 80 | 36, lines 45–80 |
-| [Directory](../docs/apps/directory-watcher.md) | [Watch.hs](../examples/App/Watch.hs) | 88 | 30, lines 59–88, plus the 54-line [nested shell](../examples/App/Shell.hs) |
-| [Configuration](../docs/apps/config-service.md) | [Config.hs](../examples/App/Config.hs) | 66 | 28, lines 39–66 |
-| [Gloss](../docs/apps/gloss-game.md) | [Gloss.hs](../examples/App/Gloss.hs) | 83 | 19, lines 13–19 and 72–83 |
-| [Brick](../docs/apps/brick-game.md) | [Brick.hs](../examples/App/Brick.hs) | 83 | 24, lines 23–39 and 77–83, plus widget setup |
-| [Static](../docs/apps/static-server.md) | [Static.hs](../examples/App/Static.hs) | 45 | [41 additions and 2 deletions](../upstream/wai-app-static.patch) |
-| [Scotty](../docs/apps/scotty-console.md) | [Scotty.hs](../examples/App/Scotty.hs) | 105 | [32 additions and 5 deletions](../upstream/scotty.patch) |
+| [Log](../apps/log-monitor.md) | [Log.hs](../../examples/App/Log.hs) | 65 | 24, lines 42–65 |
+| [Jobs](../apps/job-worker.md) | [Jobs.hs](../../examples/App/Jobs.hs) | 80 | 36, lines 45–80 |
+| [Directory](../apps/directory-watcher.md) | [Watch.hs](../../examples/App/Watch.hs) | 88 | 30, lines 59–88, plus the 54-line [nested shell](../../examples/App/Shell.hs) |
+| [Configuration](../apps/config-service.md) | [Config.hs](../../examples/App/Config.hs) | 66 | 28, lines 39–66 |
+| [Gloss](../apps/gloss-game.md) | [Gloss.hs](../../examples/App/Gloss.hs) | 83 | 19, lines 13–19 and 72–83 |
+| [Brick](../apps/brick-game.md) | [Brick.hs](../../examples/App/Brick.hs) | 83 | 24, lines 23–39 and 77–83, plus widget setup |
+| [Static](../apps/static-server.md) | [Static.hs](../../examples/App/Static.hs) | 45 | [41 additions and 2 deletions](../../upstream/wai-app-static.patch) |
+| [Scotty](../apps/scotty-console.md) | [Scotty.hs](../../examples/App/Scotty.hs) | 105 | [32 additions and 5 deletions](../../upstream/scotty.patch) |
 
-[Console.hs](../examples/App/Console.hs) contributes 66 shared lines for the
+[Console.hs](../../examples/App/Console.hs) contributes 66 shared lines for the
 six textual services, including helpers for arguments, bounded numeric input
-and polling. [Flight.hs](../examples/App/Flight.hs) contributes 135 shared
+and polling. [Flight.hs](../../examples/App/Flight.hs) contributes 135 shared
 lines for both games. Its last 59 lines define edits, commands, parsing,
 interpretation, rendering and submission of one line. The small frontend
 ranges make sense only after paying that common cost.
@@ -58,7 +58,7 @@ speed advantage.
 
 ## Three comparisons worth reproducing
 
-**Identical simulation, different ownership.** In [FlightSpec](../test/FlightSpec.hs)
+**Identical simulation, different ownership.** In [FlightSpec](../../test/FlightSpec.hs)
 submit a velocity edit, ten steps and a query through Gloss's queue. Enter the
 same lines as Brick key events. Both produce the same unrounded state. Now
 pause the clock producer. Brick still dispatches Enter. A Gloss host that stops
@@ -69,12 +69,12 @@ pause stops physics only. Determinism here concerns a fixed event sequence.
 attempt, then allows a retry that survives a restart. The configuration service
 rejects the candidate before publishing and can restore a previous value only
 until exit. Both print ordinary text. Reading the printed replies alone would
-hide the most important difference. [PracticalSpec](../test/PracticalSpec.hs)
+hide the most important difference. [PracticalSpec](../../test/PracticalSpec.hs)
 reopens the database and inspects both configuration states.
 
 **Hook and shared runner.** Static middleware sees requests without requiring
 a route edit. Scotty needs the same state allocation as the handlers.
-[HttpSpec](../test/HttpSpec.hs) checks eight static clients plus two later
+[HttpSpec](../../test/HttpSpec.hs) checks eight static clients plus two later
 requests. The Scotty counter starts at 5, receives eight HTTP increments of 2,
 eight console increments of 3 and one increment of 1. A final value of 46 is
 independent of their order. Replacing addition with assignment would remove

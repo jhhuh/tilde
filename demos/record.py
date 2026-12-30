@@ -201,7 +201,7 @@ class Clip:
 
 def standalone(c):
     c.note("The console owns this world. Its clock stays at zero.")
-    with c.start("repl-theory standalone"):
+    with c.start("tilde standalone"):
         c.send("look", 'here=["lamp"]')
         c.send("take sword", "no sword here")
         c.note("A failed command rolls back. The lamp is still here.")
@@ -213,7 +213,7 @@ def standalone(c):
 
 def ticking(c):
     c.note("This world ticks on its own thread. Watch the value of t.")
-    with c.start("repl-theory"):
+    with c.start("tilde"):
         time.sleep(.5)
         before = c.send("look", "t=")
         c.note("A backslash lets one command span two lines.")

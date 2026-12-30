@@ -1,5 +1,5 @@
 -- | The core vocabulary: interfaces, clients, ambient servers, endpoints.
-module Repl.Core
+module Tilde.Core
   ( Client (..), send, Interp (..), run
   , (:+:) (..)
   , Some (..), Resp (..)
@@ -53,7 +53,7 @@ data Resp cmd = forall r. Resp (cmd r) r
 
 type Err = String
 
--- | Failure observable as a value (the L-side control constraint).
+-- | Let a command report failure as a value so the session can continue.
 class Monad m => Try m where
   try :: m a -> m (Either Err a)
 
@@ -70,7 +70,7 @@ data Response i a
   deriving (Eq, Show, Functor)
 
 -- | A handle to a running server of @cmd@, usable from @n@.
--- The tag alone gives no lifetime guarantee. See Region in Repl.Quake.
+-- The tag alone gives no lifetime guarantee. See Region in Tilde.Quake.
 newtype Endpoint s cmd n = Endpoint { submit :: forall r. cmd r -> n (Either SubmitFailure r) }
 
 -- | The frontend *is* the server: submit is just interp under try.

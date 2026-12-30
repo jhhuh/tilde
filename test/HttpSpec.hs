@@ -11,7 +11,7 @@ import System.FilePath
 import System.IO.Temp (withSystemTempDirectory)
 import qualified App.Scotty as Scotty
 import qualified App.Static as Static
-import Repl.Core (try)
+import Tilde.Core (try)
 import Check
 
 fetch :: Manager -> Int -> String -> IO (Int,L.ByteString)

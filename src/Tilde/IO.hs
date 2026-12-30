@@ -1,17 +1,17 @@
 {-# OPTIONS_GHC -Wno-orphans #-}
 -- Orphans by design: this module is the home of every IO-facing instance so that
--- Repl.Core, Repl.Read, Repl.Print and the DSL stay IO-free.
--- | The real frontend: stdin/stdout instances, plus lifting through StateT
--- so a standalone REPL can run in the server's own stack.
-module Repl.IO (DslError (..), throwErr, promptLine) where
+-- Tilde.Core, Tilde.Read, Tilde.Print and the DSL stay IO-free.
+-- | Terminal input and output, with lifting through 'StateT' so the
+-- console can run in the application's own stack.
+module Tilde.IO (DslError (..), throwErr, promptLine) where
 
 import qualified Control.Exception as E
 import Control.Monad.State
 import Prelude hiding (Read)
 import System.IO
-import Repl.Core
-import Repl.Print
-import Repl.Read
+import Tilde.Core
+import Tilde.Print
+import Tilde.Read
 
 -- | A text frontend can choose its own prompt and input type.
 promptLine :: String -> IO (Maybe String)

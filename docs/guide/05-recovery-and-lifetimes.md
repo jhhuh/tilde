@@ -13,12 +13,12 @@ application already done? Returning an error settles only the first.
 | Caller cancelled | exception leaves the wait | an enqueued command can still execute |
 | Owner cancelled while draining | mailbox closes, unpublished replies observe termination | earlier replies and external writes can survive |
 
-[LoopSpec](../test/LoopSpec.hs) deliberately uses `"server exited"` as an
+[LoopSpec](../../test/LoopSpec.hs) deliberately uses `"server exited"` as an
 ordinary command diagnostic. Constructor matching keeps the session alive.
 The public loop compresses quit and termination into `Bye`. A frontend needing
 the distinction can inspect `submit` directly.
 
-[Try IO](../src/Repl/IO.hs) rethrows exceptions in the `SomeAsyncException`
+[Try IO](../../src/Tilde/IO.hs) rethrows exceptions in the `SomeAsyncException`
 hierarchy. It converts other caught exceptions to diagnostic strings. This
 classifies by exception type. Haskell also permits `throwTo` with other types.
 An unevaluated result can raise later during rendering, outside this handler.
@@ -33,11 +33,11 @@ inside the handler.
 | Stack | What the handler can recover | Moves afterwards |
 |---|---|---:|
 | `StateT s (Either e)` in `PureM` | initial state on `Left` | 0 |
-| `StateT s IO` in `Repl.IO` | initial value on caught failure | 0 |
+| `StateT s IO` in `Tilde.IO` | initial value on caught failure | 0 |
 | `ExceptT e (State s)` in `KeepM` | final state including the failed attempt | 1 |
 
-[WorldSpec](../test/WorldSpec.hs) compares the two pure stacks.
-[IOSpec](../test/IOSpec.hs) changes both a state value and an `IORef` before
+[WorldSpec](../../test/WorldSpec.hs) compares the two pure stacks.
+[IOSpec](../../test/IOSpec.hs) changes both a state value and an `IORef` before
 throwing. Only the value rolls back. The job worker uses a SQLite transaction.
 It intentionally commits a failed attempt so a later operator can retry it.
 An operator retry after a lost reply needs an idempotency key or reconciliation
@@ -45,7 +45,7 @@ if repeating the operation would be harmful.
 
 ## Why the mailbox observes liveness
 
-[Repl.Mailbox](../src/Repl/Mailbox.hs) makes the following protocol explicit.
+[Tilde.Mailbox](../../src/Tilde/Mailbox.hs) makes the following protocol explicit.
 
 1. In one STM transaction, check liveness, allocate a typed `TMVar` and enqueue
    the command with that slot. If already closed, return an immediate failure.
@@ -59,7 +59,7 @@ if repeating the operation would be harmful.
 A finalizer that only flushes queued requests misses the command currently
 running and the rest of a detached batch. All those callers can observe the
 same live flag. A published reply wins when both branches are ready.
-[QuakeSpec](../test/QuakeSpec.hs) uses a barrier inside an operation, queues
+[QuakeSpec](../../test/QuakeSpec.hs) uses a barrier inside an operation, queues
 more work, interrupts the consumer and checks all positions. This protocol
 does not bound the wait on a live, stalled server. It assumes one owner,
 which closes the mailbox at the end of its loop. See Harris et al.,
@@ -79,9 +79,9 @@ withServer :: Interp cmd (StateT st IO)
 is chosen outside that quantifier. The private constructor and runner keep
 clients from extracting `IO`. A phantom role would still allow `coerce` to
 retag an action for execution in a later callback. The nominal role closes
-that route. [Retag](../test/compile-fail/Retag.hs) and
-[Store](../test/compile-fail/Store.hs) test a returned action and storage in
-a preexisting reference. [The check](../test/regions.sh) first compiles both
+that route. [Retag](../../test/compile-fail/Retag.hs) and
+[Store](../../test/compile-fail/Store.hs) test a returned action and storage in
+a preexisting reference. [The check](../../test/regions.sh) first compiles both
 against a temporary copy with just the role annotation removed. This control
 rules out incidental failures such as a missing instance. See the
 [GHC role rules](https://ghc.gitlab.haskell.org/ghc/doc/users_guide/exts/roles.html)
@@ -93,7 +93,7 @@ threads. The raw `withMailbox` adapter deliberately exposes ordinary IO handles
 with a runtime closed state. The phantom tag on `Endpoint` alone cannot enforce
 any of these properties.
 
-**Dynamic lifetime.** [withServer](../src/Repl/Quake.hs) installs cleanup
+**Dynamic lifetime.** [withServer](../../src/Tilde/Quake.hs) installs cleanup
 under a mask, runs the host unmasked and signals completion in a finalizer.
 On callback return or exception it requests a stop at `Yield`, waits up to
 one second for cooperation, then requests thread cancellation and waits for
@@ -113,4 +113,4 @@ between the two regions. Collect a value before entering, return a result to
 the outer scope, or explicitly design a supervisor with a shared protocol.
 Even a suitable bridge would need a policy for cycles of synchronous waits.
 
-[Next, compare these choices to mathematical models](06-further-directions.md).
+[Next, compare these choices to mathematical models](06-coalgebras-and-composition.md).

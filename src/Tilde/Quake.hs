@@ -1,17 +1,17 @@
 {-# LANGUAGE RoleAnnotations #-}
 -- | A cooperative program and its console share one StateT run.
-module Repl.Quake (Yield (..), Region, withServer, withServerGrace) where
+module Tilde.Quake (Yield (..), Region, withServer, withServerGrace) where
 
 import Control.Concurrent
 import Control.Concurrent.STM
 import Control.Exception (finally, mask, uninterruptibleMask_)
 import Control.Monad (unless)
 import Control.Monad.State
-import Repl.Core
-import Repl.IO ()
-import Repl.Mailbox
-import Repl.Print (Print)
-import Repl.Read (Raw)
+import Tilde.Core
+import Tilde.IO ()
+import Tilde.Mailbox
+import Tilde.Print (Print)
+import Tilde.Read (Raw)
 
 data Yield r where
   Yield :: Yield ()

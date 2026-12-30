@@ -8,11 +8,11 @@ import Data.List (intercalate)
 import System.Environment (getArgs)
 import System.Exit (die)
 import Text.Read (readMaybe)
-import Repl.Core
-import Repl.IO (throwErr)
-import Repl.Loop
-import Repl.Print
-import Repl.Read
+import Tilde.Core
+import Tilde.IO (throwErr)
+import Tilde.Loop
+import Tilde.Print
+import Tilde.Read
 
 type Dispatch = [String] -> IO String
 

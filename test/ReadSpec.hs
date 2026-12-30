@@ -4,8 +4,8 @@ import Control.Monad.State
 import Data.List (isSuffixOf)
 import Prelude hiding (Read)
 import Check
-import Repl.Core
-import Repl.Read
+import Tilde.Core
+import Tilde.Read
 
 -- A toy input source: a list of lines, recording which prompts were shown.
 newtype Feed a = Feed (State ([String], [PromptKind]) a)

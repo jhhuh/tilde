@@ -4,10 +4,12 @@ In Quake, the [`~` key opens a console](https://cdn.cloudflare.steamstatic.com/s
 inside the game. Tilde asks how little code it takes to give a running
 Haskell program a prompt of its own.
 
-The program chooses which commands to expose and [when to run them](notes/04-quake.md).
+The program chooses which commands to expose and [when to run them](docs/guide/04-quake.md).
 Start with a two-command world, then try eight integrations. Six share a text
 dispatcher. The two games share a typed simulation and schedule commands
 differently.
+
+[Quick start](#quick-start) · [Examples](#example-gallery) · [Library guide](docs/guide/README.md)
 
 ## Watch the console in action
 
@@ -53,8 +55,8 @@ With Nix flakes enabled, try the World example directly from GitHub.
 nix run github:jhhuh/tilde -- standalone
 ```
 
-From a local checkout, `nix run . -- standalone` starts the same
-`repl-theory` executable.
+From a local checkout, `nix run .#tilde -- standalone` starts the same
+`tilde` executable.
 
 ```text
 > look
@@ -69,11 +71,16 @@ bye
 
 Now run `nix run github:jhhuh/tilde` (or `nix run .` locally) and type
 `look` twice. Time advances between commands.
-[World](src/Example/World.hs) provides the operations.
-[Wrap](src/Example/Wrap.hs) exposes only `look` and `take`. The executable
+[World](src/Tilde/Example/World.hs) provides the operations.
+[Wrap](src/Tilde/Example/Wrap.hs) exposes only `look` and `take`. The executable
 chooses between `local` and a console attached to the ticking world.
 
-## Architecture
+## How the library fits into a host
+
+The [`tilde` package](tilde.cabal) exposes the console loop in
+[`Tilde.Loop`](src/Tilde/Loop.hs). Use `repl` for a whole session or call
+`runCommand` once per submitted line in an existing event loop. Both send
+typed commands through an [`Endpoint`](src/Tilde/Core.hs).
 
 ```mermaid
 flowchart LR
@@ -93,7 +100,7 @@ flowchart LR
 
 The loop needs a way to read, submit and print. The application decides which
 state is shared, where a command may run, what failure means and when to stop.
-See the [three branches in code](notes/08-integration.md).
+See the [three branches in code](docs/guide/08-integration.md).
 
 ## Example gallery
 
@@ -130,17 +137,10 @@ site disabled. [Follow the queue and inspect the optimized code](docs/apps/signa
 
 ## Reading paths
 
-**Building a console?** Start with [02 · Wrap the API](notes/02-wrapping-an-existing-dsl.md)
-and [03 · Run a script or a terminal](notes/03-real-and-abstract.md).
-Pick a scheduling strategy in [04 · The Quake console](notes/04-quake.md),
-then use [05 · Failure and lifetimes](notes/05-recovery-and-lifetimes.md)
-and [08 · Integration patterns](notes/08-integration.md) to evaluate your host.
-
-**Testing the thesis?** Read [01 · What the signature guarantees](notes/01-thesis.md),
-[06 · Coalgebras and polynomial functors](notes/06-further-directions.md)
-and [07 · Counterexamples](notes/07-critical-review.md). Both paths meet at
-[09 · What the eight examples cost](notes/09-comparison.md) and
-[10 · Design guidelines and open questions](notes/10-guidelines.md).
+- [Build a console](docs/guide/README.md#build-a-console) by wrapping an
+  existing API, choosing a scheduler and testing failure and shutdown.
+- [Understand the design](docs/guide/README.md#understand-the-design) through
+  the command types, the interpreter model and counterexamples from the tests.
 
 ## Verification
 
@@ -165,7 +165,6 @@ after `nix build`, use `nix develop -c python3 test/smoke.py result/bin`.
 The flake targets x86-64 and ARM64 Linux and Apple Silicon macOS.
 The locked nixpkgs revision no longer supports Intel macOS.
 
-These are executable studies. The polling intervals, queue sizes, rollback
-rules and operator trust assumptions are deliberate simplifications. Historical
-design documents under `docs/superpowers` and `artifacts` describe the earlier
-prototype. The chapters above describe the current code.
+The examples assume a trusted local operator. Review the
+[deployment considerations](docs/guide/10-guidelines.md#before-using-this-outside-a-study)
+before adapting their queueing, recovery or access policies.

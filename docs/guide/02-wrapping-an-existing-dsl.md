@@ -1,7 +1,7 @@
 # 2. Wrapping an existing DSL or application
 
-[World](../src/Example/World.hs) knows how to walk and pick things up.
-[Wrap](../src/Example/Wrap.hs) knows what a person at the terminal may ask it
+[World](../../src/Tilde/Example/World.hs) knows how to walk and pick things up.
+[Wrap](../../src/Tilde/Example/Wrap.hs) knows what a person at the terminal may ask it
 to do. Keeping these files separate makes it easy to identify the cost of
 adding a console.
 
@@ -63,7 +63,7 @@ to skip its private pacing commands.
 
 The wrapper recognizes `look` and `take ITEM` and decides when a backslash needs
 another line. The renderer turns a successful `CTake` into an acknowledgement
-using the item carried by the command. [WorldSpec](../test/WorldSpec.hs)
+using the item carried by the command. [WorldSpec](../../test/WorldSpec.hs)
 checks that typing `move N` produces `Unparsed`. The narrower endpoint also
 prevents a Haskell caller from submitting `Move` through that route.
 
@@ -80,13 +80,13 @@ data Line r where
   Line :: [String] -> Line String
 ```
 
-[App.Console](../examples/App/Console.hs) supplies this one-constructor adapter,
+[App.Console](../../examples/App/Console.hs) supplies this one-constructor adapter,
 adds `help` and `:quit` and translates exceptions through `Try IO`. Its generic
 parser recognizes nonempty input, so unknown commands are handler failures.
 A text dispatcher leaves arity, validation and output format to the handler.
 `words` discards runs of whitespace and offers no quoting.
 
-[Flight](../examples/App/Flight.hs) has `Status :: FlightCmd Flight` and
+[Flight](../../examples/App/Flight.hs) has `Status :: FlightCmd Flight` and
 `Change :: Edit -> FlightCmd ()`. The typed status lets a headless test compare
 complete simulation states without parsing rounded HUD text. This is a concrete
 reason to carry the index through a queue.
@@ -99,4 +99,4 @@ against the ticking world. A caller retaining the original `Cmd` handle still
 has full access. Restriction attenuates one route and supplies no process-wide
 access control.
 
-[Next, run both interpretations](03-real-and-abstract.md).
+[Next, run both interpretations](03-terminals-and-scripts.md).

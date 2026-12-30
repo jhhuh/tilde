@@ -11,7 +11,7 @@ import System.Directory
 import System.FilePath
 import App.Console
 import App.Shell (shell)
-import Repl.IO (throwErr)
+import Tilde.IO (throwErr)
 
 type Index = M.Map FilePath (UTCTime, Integer)
 data Snapshot = Snapshot Index (S.Set FilePath) [String] (Maybe String)

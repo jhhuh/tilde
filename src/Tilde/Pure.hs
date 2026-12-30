@@ -1,13 +1,13 @@
--- | The abstract REPL: frontend and server share one pure monad.
-module Repl.Pure (PureM (..), Sess (..), runPure, runSession) where
+-- | Run a console script with the application and frontend in one pure monad.
+module Tilde.Pure (PureM (..), Sess (..), runPure, runSession) where
 
 import Control.Monad.State
 import Data.Proxy
 import Prelude hiding (Read)
-import Repl.Core
-import Repl.Loop
-import Repl.Print
-import Repl.Read
+import Tilde.Core
+import Tilde.Loop
+import Tilde.Print
+import Tilde.Read
 
 data Sess i o st = Sess { inputs :: [i], outputs :: [Response i o], server :: st }
 
@@ -31,7 +31,7 @@ instance Try (PureM i o st) where
 runPure :: st -> [i] -> PureM i o st a -> Either Err (a, Sess i o st)
 runPure st is (PureM m) = runStateT m (Sess is [] st)
 
--- | A whole REPL session as a pure function. The endpoint is 'local'.
+-- | Evaluate a script against 'local' and return the responses and final state.
 runSession :: forall i o st cmd. (Interp cmd (PureM i o st), Parse i cmd, Render o cmd)
            => Proxy cmd -> st -> [i] -> ([Response i o], st)
 runSession _ st is =

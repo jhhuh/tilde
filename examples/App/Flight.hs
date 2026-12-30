@@ -8,11 +8,11 @@ import Data.List (intercalate)
 import Text.Printf (printf)
 import Text.Read (readMaybe)
 import App.Console (readBounded)
-import Repl.Core
-import Repl.IO (throwErr)
-import Repl.Loop
-import Repl.Print
-import Repl.Read
+import Tilde.Core
+import Tilde.IO (throwErr)
+import Tilde.Loop
+import Tilde.Print
+import Tilde.Read
 
 type Point = (Double,Double)
 data Outcome = Flying | Landed | Crashed deriving (Eq, Show)

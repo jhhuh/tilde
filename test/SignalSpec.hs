@@ -12,7 +12,7 @@ import Control.Monad (replicateM_, unless)
 import Data.Either (rights)
 import Data.Functor.Identity (runIdentity)
 import Data.List (sort)
-import Repl.Core (Client(..), SubmitFailure(..))
+import Tilde.Core (Client(..), SubmitFailure(..))
 import System.Mem (performMajorGC)
 
 silent :: Client Call Double

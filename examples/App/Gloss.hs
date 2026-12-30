@@ -6,8 +6,8 @@ import Data.IORef
 import Graphics.Gloss.Interface.IO.Game hiding (cyan)
 import System.Exit (exitSuccess)
 import App.Flight
-import Repl.Loop
-import Repl.Mailbox
+import Tilde.Loop
+import Tilde.Mailbox
 
 -- Keep draining even while simulation time is frozen.
 frameStep :: Mailbox FlightCmd -> Flight -> IO Flight

@@ -7,7 +7,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 cp -R src "$scratch/"
 chmod -R u+w "$scratch/src"
-sed -i '/^type role Region /d' "$scratch/src/Repl/Quake.hs"
+sed -i '/^type role Region /d' "$scratch/src/Tilde/Quake.hs"
 ghc "${flags[@]}" -i"$scratch/src" "${examples[@]}"
 echo "escapes typecheck without the nominal annotation"
 for example in "${examples[@]}"; do

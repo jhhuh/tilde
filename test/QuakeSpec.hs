@@ -8,11 +8,11 @@ import Control.Monad.State
 import Data.List (isInfixOf, isPrefixOf)
 import GHC.Conc (threadStatus, ThreadStatus (..), BlockReason (..))
 import Check
-import Example.Wrap
-import Example.World
-import Repl.Core
-import Repl.Quake
-import Repl.Mailbox
+import Tilde.Example.Wrap
+import Tilde.Example.World
+import Tilde.Core
+import Tilde.Quake
+import Tilde.Mailbox
 
 ticker :: Client (Cmd :+: Yield) ()
 ticker = forever (send (InL Tick) >> send (InR Yield))
