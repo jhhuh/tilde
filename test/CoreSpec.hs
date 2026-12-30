@@ -35,6 +35,11 @@ tests =
   , check "local endpoint answers through try" (Right 3) (evalState (submit (local :: Endpoint () Counter (State Int)) Get) 3)
   , check "restrict routes a sub-vocabulary through inject" (Right 5)
       (evalState (submit (restrict (\Get' -> Get) (local :: Endpoint () Counter (State Int))) Get') 5)
+  , let answer :: Int -> Endpoint () Sub (State Int)
+        answer n = fromHandler (\Get' -> pure n)
+    in check "two handlers can answer the same command without an Interp instance"
+         (Right 3,Right 8)
+         (evalState ((,) <$> submit (answer 3) Get' <*> submit (answer 8) Get') 0)
   , let ep = local :: Endpoint () Counter (State Int)
     in check "one ambient instance and one local endpoint, two independent states"
          (Right 1,Right 0) (evalState (submit ep Inc >> submit ep Get) 0,evalState (submit ep Get) 0)

@@ -1,4 +1,1 @@
 upstream/*.patch whitespace=-blank-at-eol
-docs/demos/*.svg linguist-generated=true
-docs/demos/index.html linguist-generated=true
-docs/demos/tour.cast linguist-generated=true

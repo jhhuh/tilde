@@ -9,8 +9,9 @@ import qualified Data.Set as S
 import Data.Time (UTCTime)
 import System.Directory
 import System.FilePath
-import App.Console
 import App.Shell (shell)
+import App.Support
+import Tilde.Console
 import Tilde.IO (throwErr)
 
 type Index = M.Map FilePath (UTCTime, Integer)

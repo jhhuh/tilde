@@ -511,7 +511,7 @@ SESSIONS = [
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--bin", type=Path, default=Path("result/bin"))
-    cli.add_argument("--out", type=Path, default=Path("docs/demos"))
+    cli.add_argument("--out", type=Path, default=Path("demos/recordings"))
     cli.add_argument("names", nargs="*", help="optional session names")
     args = cli.parse_args()
     if set(args.names) - {s[0] for s in SESSIONS}:

@@ -20,7 +20,7 @@
           source = lib.fileset.toSource {
             root = ./.;
             fileset = lib.fileset.unions [
-              ./tilde.cabal ./src ./app ./examples ./test ./upstream
+              ./tilde.cabal ./README.md ./src ./app ./examples ./test ./upstream
             ];
           };
           guiTools = lib.optionals pkgs.stdenv.hostPlatform.isLinux [
@@ -30,13 +30,24 @@
             ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ p.mss ]);
           previewTools = [ (pkgs.python3.withPackages (p: [ p.playwright ])) ]
             ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.chromium ];
+          recordings = pkgs.runCommand "tilde-recordings" {
+            nativeBuildInputs = [ demoPython pkgs.asciinema pkgs.ffmpeg-headless ];
+          } ''
+            export HOME="$TMPDIR"
+            mkdir "$out"
+            cp ${./demos/recordings}/*.{cast,webm} "$out/"
+            python3 ${./demos}/render.py --dir "$out" --root ${source}
+            for file in "$out"/*.cast; do
+              asciinema convert -f raw "$file" - >/dev/null
+            done
+          '';
           playDemos = pkgs.writeShellApplication {
             name = "terminal-sessions";
             runtimeInputs = [ pkgs.asciinema ];
             text = ''
               printf '\033[?1049h'
               trap 'printf "\033[0m\033[?25h\033[?1049l"' EXIT
-              asciinema play --quiet "$@" ${./docs/demos/tour.cast}
+              asciinema play --quiet "$@" ${recordings}/tour.cast
             '';
           };
           package = hs.mkDerivation {
@@ -78,7 +89,7 @@
             touch $out
           '';
         in {
-          packages = { default = package; tilde = package; };
+          packages = { default = package; tilde = package; inherit recordings; };
           apps = lib.genAttrs names app // {
             default = app "tilde";
             demos = {
@@ -88,17 +99,8 @@
             };
           };
           checks = {
-            inherit package;
-            recordings = pkgs.runCommand "terminal-recordings" {
-              nativeBuildInputs = [ demoPython pkgs.asciinema pkgs.ffmpeg-headless ];
-            } ''
-              export HOME="$TMPDIR"
-              python3 ${./demos}/render.py --check --dir ${./docs/demos} --root ${source}
-              for file in ${./docs/demos}/*.cast; do
-                asciinema convert -f raw "$file" - >/dev/null
-              done
-              touch $out
-            '';
+            inherit package recordings;
+            readme = check "readme-excerpts" [ pkgs.python3 ] "python3 test/readme.py";
             regions = check "region-escapes" [ compiler ] "bash test/regions.sh";
             signals = check "signal-erasure" [ compiler ] ''
               ghc -v0 -O2 -XGHC2021 -XGADTs -XLambdaCase -isrc -iexamples \
@@ -110,9 +112,7 @@
             player = check "offline-player" previewTools ''
               export HOME="$TMPDIR"
               export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }}
-              mkdir docs
-              ln -s ${./docs/demos} docs/demos
-              python3 ${./demos/check_player.py}
+              python3 ${./demos}/check_player.py --dir ${recordings}
             '';
             smoke = check "interactive-smoke" ([ pkgs.python3 ] ++ guiTools) ''
               export TERMINFO=${pkgs.ncurses}/share/terminfo

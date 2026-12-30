@@ -6,7 +6,8 @@ import Control.Exception (bracket)
 import Control.Monad (unless, void)
 import Data.Int (Int64)
 import Database.SQLite.Simple
-import App.Console
+import App.Support
+import Tilde.Console
 import Tilde.IO (throwErr)
 
 -- One connection owner. Pause waits for any current transaction to finish.

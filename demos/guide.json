@@ -55,7 +55,7 @@
     "snippets": {
       "app": ["Main app", "examples/App/Watch.hs", "let dispatch [\":shell\"]", 4],
       "console": ["Console", "examples/App/Shell.hs", "shell root = do", 6],
-      "command": ["Shell command", "examples/App/Shell.hs", "commands root = Endpoint", 6],
+      "command": ["Shell command", "examples/App/Shell.hs", "commands root = fromHandler", 5],
       "index": ["Index exclusions", "examples/App/Watch.hs", "op:ws | op `elem`", 6]
     },
     "focus": ["app", "console", "command", "app", "index"]
@@ -132,9 +132,9 @@
     "lesson": "The queue serves B before A’s follow-up. With probes disabled, the same calculation runs straight through.",
     "snippets": {
       "app": ["Main app", "examples/App/Signal.hs", "velocity ::", 5],
-      "queue": ["FIFO queue", "examples/App/Signal/Queue.hs", "decide (Queue q)", 6],
+      "queue": ["FIFO queue", "src/Tilde/Signal/Queue.hs", "decide (Queue q)", 6],
       "console": ["Console", "examples/App/Signal.hs", "Consult value ->", 6],
-      "approval": ["Approval channel", "examples/App/Signal.hs", "instance Channel \"accept\"", 2],
+      "approval": ["Approval channel", "examples/App/Signal.hs", "instance Channel Accept", 2],
       "plain": ["Probes off", "examples/App/Signal.hs", "plainVelocity ::", 2]
     },
     "focus": ["app", "queue", "console", "approval", "plain"]

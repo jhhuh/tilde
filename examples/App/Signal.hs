@@ -1,66 +1,33 @@
-{-# LANGUAGE AllowAmbiguousTypes, DataKinds, FunctionalDependencies #-}
--- | A worker can hand a function call to the console. The handler may itself
--- emit calls, and either a single site or the whole program can opt out.
 module App.Signal
-  ( Channel (..), Probes (..), Handler, around, pause, Call, describe
-  , Body (..), impulse, velocity, plainVelocity
-  , Action (..), choose, main
+  ( Impulse, Velocity, Body (..), impulse, velocity, plainVelocity
+  , Action (..), choose, describe, main
   ) where
 
-import App.Console (console, invalid, rows)
-import App.Signal.Queue
+import App.Support (rows)
 import Control.Concurrent.Async (link, wait, waitSTM, withAsync)
 import Control.Concurrent.STM (atomically, check, orElse)
 import Control.Exception (finally)
-import Data.Functor.Identity (Identity, runIdentity)
-import Data.Proxy (Proxy (..))
-import GHC.TypeLits (KnownSymbol, Symbol, symbolVal)
-import Tilde.Core (Client, send)
-import Tilde.IO (throwErr)
+import Data.Functor.Identity (runIdentity)
+import Data.Proxy (Proxy)
 import System.Environment (getArgs)
 import System.Exit (die)
 import Text.Read (readMaybe)
+import Tilde.Console (console, invalid)
+import Tilde.IO (throwErr)
+import Tilde.Signal
+import Tilde.Signal.Queue
 
-type Handler m a b = a -> (a -> b) -> m b
+data Impulse
+data Velocity
+data Accept
 
-proceed :: Applicative m => Handler m a b
-proceed x f = pure (f x)
+instance Channel Impulse Int Double where
+  intercept = pauseAs "physics.impulse"
 
--- Only live sites need a textual representation.
-data Call b where
-  Enter :: (Channel name a b, KnownSymbol name, Show a, Read a, Show b, Read b)
-        => Proxy name -> a -> (a -> b) -> Call b
+instance Channel Velocity Double Double
 
-pause :: (Channel name a b, KnownSymbol name, Show a, Read a, Show b, Read b)
-      => Proxy name -> Handler (Client Call) a b
-pause name x f = send (Enter name x f)
-
--- Each name determines one input/output pair. An empty instance is silent.
-class Channel (name :: Symbol) a b | name -> a b where
-  intercept :: Proxy name -> Handler (Client Call) a b
-  intercept _ = proceed
-
--- Select the interpretation at the call to the whole calculation.
-class Monad m => Probes m where
-  route :: Channel name a b => Proxy name -> Handler m a b
-  route _ = proceed
-
-instance Probes Identity
-instance Probes IO
-instance Probes (Client Call) where
-  route = intercept
-
-around :: forall name a b m. (Channel name a b, Probes m) => Handler m a b
-around = route (Proxy @name)
-{-# INLINE around #-}
-
-instance Channel "physics.impulse" Int Double where
-  intercept = pause
-
-instance Channel "physics.velocity" Double Double
-
-instance Channel "accept" String Bool where
-  intercept = pause
+instance Channel Accept String Bool where
+  intercept = pauseAs "accept"
 
 -- The application exposes only the counter. Editing it retains the multiplier.
 data Body = Body { steps :: Int, multiplier :: Double }
@@ -70,32 +37,33 @@ impulse body = multiplier body * fromIntegral (steps body)
 
 velocity :: Probes m => Body -> m Double
 velocity body = do
-  delta <- around @"physics.impulse" (steps body)
+  delta <- around @Impulse (steps body)
     (\n -> impulse body { steps = n })
-  around @"physics.velocity" delta (10 +)
+  around @Velocity delta (10 +)
 {-# INLINE velocity #-}
 
+-- The explicit lambda lets GHC inline this even when passed as a function.
 plainVelocity :: Body -> Double
-plainVelocity = runIdentity . velocity
+plainVelocity = \body -> runIdentity (velocity body)
 {-# INLINE plainVelocity #-}
 
 describe :: Call b -> String
-describe (Enter name x _) = symbolVal name ++ " " ++ show x
+describe (Enter label _ x _) = label ++ " " ++ show x
 
 data Action = Run | Apply String | Return String | Consult String
 
 -- The child can use the same channel or a different result type. The parent
 -- decides how to use the child's answer before returning to its own caller.
 choose :: Action -> Decision Call
-choose action (Enter (_ :: Proxy name) x f) = case action of
+choose action (Enter _ (_ :: Proxy tag) x f) = case action of
   Run -> Right (proceed x f)
   Apply value -> (\v -> proceed v f) <$> parse "input" value
   Return value -> pure <$> parse "output" value
   Consult value -> do
     proposed <- parse "input" value
     pure $ do
-      candidate <- around @name proposed f
-      accept <- around @"accept" (show candidate) (const True)
+      candidate <- around @tag proposed f
+      accept <- around @Accept (show candidate) (const True)
       pure (if accept then candidate else f x)
   where
     parse :: Read a => String -> String -> Either String a

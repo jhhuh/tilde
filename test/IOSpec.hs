@@ -5,9 +5,12 @@ import Control.Exception (evaluate)
 import Control.Monad.State
 import Data.List (isPrefixOf)
 import Data.IORef
+import Data.Int (Int8)
 import Check
+import Tilde.Console
 import Tilde.Core
 import Tilde.IO
+import Tilde.Loop (runLine)
 
 tests :: [IO Bool]
 tests =
@@ -29,4 +32,18 @@ tests =
        result <- runStateT (try writeThenFail) 0
        visible <- readIORef ref
        check "StateT rollback leaves an external write visible" ((Left "late",0),True) (result,visible)
+  , do seen <- newIORef []
+       let dispatch ws = do
+             modifyIORef' seen (ws :)
+             case ws of
+               ["fail"] -> throwErr "failure"
+               _ -> pure (unwords ws)
+       results <- traverse (runLine (operator dispatch)) ["  a\tb ", "", "fail", "ok", ":quit"]
+       calls <- reverse <$> readIORef seen
+       check "the text adapter splits words and handles empty input, failure and quit"
+         ([Answer "a b",Unparsed [""],Failed "failure",Answer "ok",Bye],[["a","b"],["fail"],["ok"]])
+         (results,calls)
+  , check "numeric arguments reject overflow on either side"
+      [Nothing,Just (-128),Just 127,Nothing,Nothing]
+      (map (readBounded @Int8) ["-129","-128","127","128","1.0"])
   ]

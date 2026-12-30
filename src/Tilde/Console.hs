@@ -1,12 +1,6 @@
--- | Adapters for applications whose existing operations all return text.
-module App.Console (Dispatch, console, operator, polling, pathArg, readBounded, invalid, rows) where
+-- | A terminal console for applications that take words and return text.
+module Tilde.Console (Dispatch, Line (..), operator, console, invalid, readBounded) where
 
-import Control.Concurrent (threadDelay)
-import Control.Concurrent.Async (race_)
-import Control.Monad (forever)
-import Data.List (intercalate)
-import System.Environment (getArgs)
-import System.Exit (die)
 import Text.Read (readMaybe)
 import Tilde.Core
 import Tilde.IO (throwErr)
@@ -16,6 +10,7 @@ import Tilde.Read
 
 type Dispatch = [String] -> IO String
 
+-- | Words split on whitespace, with no shell quoting or expansion.
 data Line r where
   Line :: [String] -> Line String
 
@@ -28,10 +23,11 @@ instance Parse String Line where
 instance Render String Line where
   render (Resp (Line _) s) = s
 
+-- | Adapt a dispatcher for use with 'repl' or 'runLine'.
 operator :: Dispatch -> Endpoint () Line IO
-operator dispatch = Endpoint $ \(Line ws) ->
-  either (Left . CommandError) Right <$> try (dispatch ws)
+operator dispatch = fromHandler $ \(Line ws) -> dispatch ws
 
+-- | Display usage, handle @help@ and @:quit@, and dispatch other nonempty lines.
 console :: String -> Dispatch -> IO ()
 console usage dispatch = do
   putStrLn help
@@ -41,23 +37,11 @@ console usage dispatch = do
     handle ["help"] = pure help
     handle ws = dispatch ws
 
-polling :: Int -> IO () -> IO () -> IO ()
-polling micros tick = race_ (forever (threadDelay micros >> tick))
-
-pathArg :: FilePath -> IO FilePath
-pathArg fallback = getArgs >>= \case
-  [] -> pure fallback
-  [p] -> pure p
-  _ -> die "expected a single path"
-
+-- | Reject an unknown command or a bad argument list.
 invalid :: IO a
 invalid = throwErr "unknown command or arguments (try help)"
 
-rows :: [String] -> String
-rows [] = "(empty)"
-rows xs = intercalate "\n" xs
-
--- Read via Integer so an out-of-range ID cannot wrap onto an existing row.
+-- | Parse an integer argument without wrapping out-of-range values.
 readBounded :: forall a. (Bounded a, Integral a) => String -> Maybe a
 readBounded s = do
   n <- readMaybe @Integer s

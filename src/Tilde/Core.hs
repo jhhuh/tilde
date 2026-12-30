@@ -1,11 +1,11 @@
--- | The core vocabulary: interfaces, clients, ambient servers, endpoints.
+-- | Typed commands, interpreters, clients and endpoints.
 module Tilde.Core
   ( Client (..), send, Interp (..), run
   , (:+:) (..)
   , Some (..), Resp (..)
   , Err, Try (..), SubmitFailure (..)
   , Response (..)
-  , Endpoint (..), local, restrict
+  , Endpoint (..), fromHandler, local, restrict
   ) where
 
 -- | A program over an interface: the freer monad. Every step exposes a continuation to a scheduler.
@@ -28,11 +28,11 @@ instance Monad (Client cmd) where
 send :: cmd r -> Client cmd r
 send c = Step c Pure
 
--- | An ambient server: the monad we are in knows how to answer @cmd@.
+-- | Interpret a command in @m@, preserving its result type.
 class Monad m => Interp cmd m where
   interp :: cmd r -> m r
 
--- | Pairing a client with the ambient server is a fold.
+-- | Interpret each step and pass the result to its continuation.
 run :: Interp cmd m => Client cmd a -> m a
 run (Pure a)   = pure a
 run (Step c k) = interp c >>= run . k
@@ -69,13 +69,19 @@ data Response i a
   | Bye
   deriving (Eq, Show, Functor)
 
--- | A handle to a running server of @cmd@, usable from @n@.
+-- | Submit a command from @n@. The endpoint chooses where to execute it.
 -- The tag alone gives no lifetime guarantee. See Region in Tilde.Quake.
-newtype Endpoint s cmd n = Endpoint { submit :: forall r. cmd r -> n (Either SubmitFailure r) }
+newtype Endpoint s cmd n = Endpoint
+  { submit :: forall r. cmd r -> n (Either SubmitFailure r) }
 
--- | The frontend *is* the server: submit is just interp under try.
+-- | Use a handler that can close over a particular application's state.
+-- Failures reported by 'try' become 'CommandError' values.
+fromHandler :: Try m => (forall r. cmd r -> m r) -> Endpoint s cmd m
+fromHandler handle = Endpoint (fmap (either (Left . CommandError) Right) . try . handle)
+
+-- | Use the interpreter in the console's monad.
 local :: (Interp cmd m, Try m) => Endpoint s cmd m
-local = Endpoint (fmap (either (Left . CommandError) Right) . try . interp)
+local = fromHandler interp
 
 -- | Expose a sub-vocabulary through an existing endpoint.
 restrict :: (forall r. c' r -> c r) -> Endpoint s c n -> Endpoint s c' n

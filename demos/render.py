@@ -278,29 +278,6 @@ def illustrated(body, height, header, notes, snippets, focus):
     return frame(header, "\n".join([body, style, *panels]), height)
 
 
-def gallery_entry(clip):
-    """Share the introduction and source links with the offline player."""
-    stem = clip["id"]
-    number, name = stem.split("-", 1)
-    module = "../../" + clip["snippets"]["app"]["path"]
-    sections = [f'## {number} · {clip["headline"]}', clip["about"],
-                f'**Motivation** · {clip["motivation"]}', f'**Why it matters** · {clip["lesson"]}']
-    if clip["reference"]:
-        kind, label, url = clip["reference"]
-        reference = f"{kind} · [{label}]({url})"
-        if kind == "Original app":
-            reference += f" · [Console adaptation]({module})"
-        sections.append(reference)
-    subject = clip["title"] + (" window and terminal" if clip["video"] else "")
-    sections.append(f'![{subject} with synchronized Haskell excerpts]({stem}.svg)')
-    links = [f"[Implementation]({module})" if name in ("standalone", "ticking")
-             else f"[Walkthrough](../apps/{name}.md)", f"[Open in player](index.html#{stem})",
-             f"[Terminal recording]({stem}.cast)"]
-    if clip["video"]:
-        links.append(f"[Window video]({stem}.webm)")
-    return "\n\n".join([*sections, " · ".join(links)])
-
-
 def render(directory, check, root):
     def save(path, contents):
         if check:
@@ -367,21 +344,13 @@ def render(directory, check, root):
     data = json.dumps(dict(recordings=clips, sources=sources, notices=notices), ensure_ascii=False,
                       separators=(",", ":")).replace("<", "\\u003c")
     save(directory / "index.html", template.replace("/*GALLERY*/", data))
-    readme = directory / "README.md"
-    # A scratch recording directory can contain just the casts and WebM.
-    if readme.is_file():
-        before, start, rest = readme.read_text().partition("<!-- BEGIN sessions -->")
-        _, end, after = rest.partition("<!-- END sessions -->")
-        if not start or not end:
-            raise ValueError(f"{readme}: missing sessions markers")
-        save(readme, "\n\n".join([before + start, *map(gallery_entry, clips), end + after]))
     print(f"{len(clips)} sessions, {sum(len(c['snippets']) for c in clips)} excerpts, {offset:.1f} seconds")
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--check", action="store_true")
-    cli.add_argument("--dir", type=Path, default=Path("docs/demos"))
+    cli.add_argument("--dir", type=Path, default=Path("demos/recordings"))
     cli.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     args = cli.parse_args()
     render(args.dir, args.check, args.root)

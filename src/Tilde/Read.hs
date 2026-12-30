@@ -3,7 +3,7 @@
 module Tilde.Read
   ( Raw (..), PromptKind (..)
   , Parse (..), ParseResult (..)
-  , Read (..), ReadResult (..)
+  , Read (..), ReadResult (..), parseChunks
   ) where
 
 import Prelude hiding (Read)
@@ -28,6 +28,14 @@ data Read i cmd r where
 
 data ReadResult i cmd = EOF | NoParse [i] | QuitRead | Parsed (Some cmd)
 
+-- | Parse the chunks supplied so far. 'Nothing' asks for another chunk.
+parseChunks :: Parse i cmd => [i] -> Maybe (ReadResult i cmd)
+parseChunks chunks = case parse chunks of
+  Incomplete -> Nothing
+  Invalid    -> Just (NoParse chunks)
+  QuitCmd    -> Just QuitRead
+  Complete s -> Just (Parsed s)
+
 -- | Provided once for every input type, vocabulary and monad.
 -- The accumulation buffer is local to one 'Read'; the monad carries no reader state.
 instance (Interp (Raw i) m, Parse i cmd) => Interp (Read i cmd) m where
@@ -39,8 +47,4 @@ instance (Interp (Raw i) m, Parse i cmd) => Interp (Read i cmd) m where
           Nothing -> pure (if null acc then EOF else NoParse acc)
           Just c ->
             let acc' = acc ++ [c]
-            in case parse acc' of
-                 Incomplete -> go acc'
-                 Invalid    -> pure (NoParse acc')
-                 QuitCmd    -> pure QuitRead
-                 Complete s -> pure (Parsed s)
+            in maybe (go acc') pure (parseChunks acc')

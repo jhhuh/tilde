@@ -10,7 +10,7 @@
 -- Adapted from Andrew Farmer’s globalstate.hs. See upstream/scotty.LICENSE.
 module App.Scotty (main, attach) where
 
-import App.Console
+import Tilde.Console
 import Control.Concurrent.Async (race_)
 import Network.Wai (Application)
 import qualified Network.Wai.Handler.Warp as Warp

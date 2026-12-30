@@ -7,7 +7,7 @@ import Control.Monad.State
 import Data.List (intercalate)
 import Text.Printf (printf)
 import Text.Read (readMaybe)
-import App.Console (readBounded)
+import Tilde.Console (readBounded)
 import Tilde.Core
 import Tilde.IO (throwErr)
 import Tilde.Loop
@@ -126,10 +126,4 @@ instance Render String FlightCmd where
 
 -- | Brick already owns a complete line. No read from stdin or wait on a queue.
 enter :: String -> Flight -> IO (Response String String,Flight)
-enter line = runStateT $ do
-  let input = case parse [line] of
-        Complete cmd -> Parsed cmd
-        QuitCmd -> QuitRead
-        _ -> NoParse [line]
-  reply <- runCommand (local :: Endpoint () FlightCmd (StateT Flight IO)) input
-  pure (maybe Bye (fmap render) reply)
+enter line = runStateT (runLine @FlightCmd local line)

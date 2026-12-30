@@ -1,5 +1,5 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
-module Tilde.Loop (repl, runCommand) where
+module Tilde.Loop (repl, runCommand, runLine) where
 
 import Prelude hiding (Read)
 import Tilde.Core
@@ -18,6 +18,15 @@ runCommand ep (Parsed (Some c)) = submit ep c >>= \case
   Left (CommandError e) -> pure (Just (Failed e))
   Right a -> pure (Just (Answer (Resp c a)))
 
+-- | Submit a complete line from an editor. There is no continuation prompt,
+-- so incomplete input counts as unparsed. The caller displays the response.
+runLine :: forall cmd n s. (Monad n, Parse String cmd, Render String cmd)
+        => Endpoint s cmd n -> String -> n (Response String String)
+runLine ep line = do
+  reply <- maybe (pure Nothing) (runCommand ep) (parseChunks [line])
+  pure (maybe (Unparsed [line]) (fmap render) reply)
+
+-- | Read, submit and print until EOF or 'Bye'.
 repl :: forall i cmd n s. (Interp (Read i cmd) n, Interp (Print i cmd) n)
      => Endpoint s cmd n -> n ()
 repl ep = loop

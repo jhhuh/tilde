@@ -1,9 +1,10 @@
-{-# LANGUAGE DataKinds, TemplateHaskell #-}
+{-# LANGUAGE TemplateHaskell #-}
 {-# OPTIONS_GHC -fplugin Test.Inspection.Plugin #-}
 module Signal where
 
 import App.Signal
 import Tilde.Core (Client)
+import Tilde.Signal (Call, around)
 import Test.Inspection
 
 -- Compare the specialized host to the pre-instrumentation formula.
@@ -20,7 +21,7 @@ uninstrumentedIO body = pure (10 + multiplier body * fromIntegral (steps body))
 mixed, onlyImpulse :: Body -> Client Call Double
 mixed = velocity
 onlyImpulse body = do
-  delta <- around @"physics.impulse" (steps body) (\n -> impulse body { steps = n })
+  delta <- around @Impulse (steps body) (\n -> impulse body { steps = n })
   pure (10 + delta)
 
 inspect $ 'plain === 'original

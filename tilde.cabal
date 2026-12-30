@@ -11,7 +11,7 @@ maintainer:    jhhuh
 homepage:      https://github.com/jhhuh/tilde
 bug-reports:   https://github.com/jhhuh/tilde/issues
 build-type:    Simple
-extra-doc-files: upstream/*.LICENSE
+extra-doc-files: README.md, upstream/*.LICENSE
 extra-source-files: upstream/*.patch, test/compile-fail/*.hs, test/regions.sh, test/inspection/*.hs
 
 source-repository head
@@ -28,7 +28,8 @@ library
   import:          shared
   hs-source-dirs:  src
   exposed-modules: Tilde.Core Tilde.Read Tilde.Print Tilde.Loop
-                   Tilde.Pure Tilde.IO Tilde.Quake Tilde.Mailbox
+                   Tilde.Pure Tilde.IO Tilde.Console Tilde.Quake Tilde.Mailbox
+                   Tilde.Signal Tilde.Signal.Queue
                    Tilde.Example.World Tilde.Example.Wrap
 
 executable tilde
@@ -51,9 +52,9 @@ test-suite spec
 library applications
   import: shared
   hs-source-dirs: examples
-  exposed-modules: App.Console App.Log App.Jobs App.Watch App.Config App.Flight App.Brick App.Gloss
-                   App.Static App.Scotty App.Signal App.Signal.Queue
-  other-modules: App.Shell
+  exposed-modules: App.Log App.Jobs App.Watch App.Config App.Flight App.Brick App.Gloss
+                   App.Static App.Scotty App.Signal
+  other-modules: App.Shell App.Support
   build-depends: tilde, async, bytestring, directory, filepath, process, time, sqlite-simple,
                  gloss, brick, vty, vty-crossplatform, wai, warp, wai-extra, http-types,
                  wai-app-static ==3.1.9.1, scotty ==0.22, unliftio-core

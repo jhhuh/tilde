@@ -5,7 +5,8 @@ import Control.Exception (IOException, catch)
 import qualified Data.ByteString.Char8 as B
 import Data.List (isInfixOf)
 import System.IO
-import App.Console
+import App.Support
+import Tilde.Console
 
 data Cursor = Cursor
   { offset :: !Integer, fragment :: !B.ByteString, needle :: String

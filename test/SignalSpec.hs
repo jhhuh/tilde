@@ -1,33 +1,34 @@
-{-# LANGUAGE DataKinds #-}
 module SignalSpec (tests) where
 
-import App.Signal (Action(..), Body(..), Call, around, choose, describe, plainVelocity, velocity)
-import App.Signal.Queue
+import App.Signal (Action(..), Body(..), Impulse, Velocity, choose, describe, plainVelocity, velocity)
 import Check (check)
 import Control.Concurrent.Async (Async, cancel, concurrently, link, mapConcurrently, poll, wait, withAsync)
 import Control.Concurrent.STM (atomically)
 import qualified Control.Concurrent.STM as STM
 import Control.Exception (try)
-import Control.Monad (replicateM_, unless)
+import Control.Monad (forM_, replicateM_, unless)
 import Data.Either (rights)
 import Data.Functor.Identity (runIdentity)
 import Data.List (sort)
-import Tilde.Core (Client(..), SubmitFailure(..))
+import Tilde.Core (Client(..), SubmitFailure(..), send)
+import Tilde.Signal (Call, around)
+import Tilde.Signal.Queue
 import System.Mem (performMajorGC)
 
 silent :: Client Call Double
-silent = around @"physics.velocity" (error "silent input forced") (const 9)
+silent = around @Velocity (error "silent input forced") (const 9)
 
 tests :: [IO Bool]
 tests =
   [ check "empty channel instance neither pauses nor inspects the input" (Just 9)
       (case silent of Pure v -> Just v; Step {} -> Nothing)
   , check "Identity skips even an enabled site without changing demand" 7
-      (runIdentity (around @"physics.impulse" (error "forced unused input") (const 7)))
+      (runIdentity (around @Impulse (error "forced unused input") (const 7)))
   , velocity (Body 3 2) >>= check "ordinary IO skips both sites" 16
   , check "plain velocity agrees with the original calculation" True
       (and [plainVelocity (Body n k) == 10 + k * fromIntegral n
            | n <- [-4,0,3,17], k <- [-2,0,1.25,4]])
+  , scenario "the queue handles arbitrary typed clients and nested replies" typedQueue
   , scenario "live impulse, silent velocity, FIFO and typed approval" order
   , scenario "a peer arrives while two handlers are nested" nested
   , scenario "cancellation and shutdown release pending calls" cleanup
@@ -40,6 +41,26 @@ tests =
 
 expect :: (Show a, Eq a) => a -> a -> IO ()
 expect want got = unless (want == got) $ fail ("wanted " ++ show want ++ ", got " ++ show got)
+
+data Request r where
+  Number :: Request Int
+  Approve :: Int -> Request Bool
+
+typedQueue :: IO ()
+typedQueue = do
+  let answer :: Decision Request
+      answer Number = Right $ do
+        ok <- send (Approve 7)
+        pure (if ok then 7 else 0)
+      answer (Approve n) = Right (pure (n < 10))
+  q <- newQueue
+  withAsync (drive q "caller" (send Number)) $ \job -> do
+    link job
+    forM_ [1,2] $ \i -> do
+      expect i =<< atomically (awaitFront q >>= maybe STM.retry pure)
+      expect (Right ()) =<< decide q i answer
+    expect (Right 7) =<< wait job
+    expect Nothing =<< atomically (awaitFront q)
 
 ids :: Queue Call -> [Id] -> IO ()
 ids q expected = atomically $ do

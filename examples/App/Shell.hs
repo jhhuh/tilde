@@ -38,12 +38,11 @@ instance Interp (Print Input Script) IO where
     Bye -> pure ()
 
 commands :: FilePath -> Endpoint () Script IO
-commands root = Endpoint $ \(Run line) -> do
+commands root = fromHandler $ \(Run line) -> do
   let child = (proc "sh" ["-c", line])
         { cwd = Just root, std_in = NoStream }
-  result <- try $ withCreateProcess child $
+  withCreateProcess child $
     \_ _ _ handle -> waitForProcess handle
-  pure (either (Left . CommandError) Right result)
 
 shell :: FilePath -> IO ()
 shell root = do

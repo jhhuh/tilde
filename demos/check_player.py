@@ -1,4 +1,5 @@
-"""Check the scrollable player and standalone Markdown images in offline Chromium."""
+"""Check the scrollable player and standalone SVGs in offline Chromium."""
+import argparse
 import json
 from pathlib import Path
 import re
@@ -38,7 +39,7 @@ def check_sources(section):
     return result
 
 
-def check_reference(section, path):
+def check_reference(section, path, reference):
     link = section.locator("a.reference")
     if path.stem == "02-ticking":
         assert link.inner_text().startswith("Inspiration")
@@ -49,22 +50,22 @@ def check_reference(section, path):
         assert link.inner_text().startswith("Original app")
         assert link.get_attribute("href") == "https://hackage.haskell.org/package/" + original
     else:
-        assert link.is_hidden()
+        assert reference is None and link.is_hidden()
         return
-    assert link.is_visible() and link.get_attribute("href") in (path.parent / "README.md").read_text()
+    assert link.is_visible() and link.get_attribute("href") == reference[2]
 
 
-def check_session(page, image, index, path):
+def check_session(page, image, index, path, chapter):
     page.locator("#jump").select_option(path.stem)
     section = page.locator("article").nth(index)
     assert section.get_attribute("id") == path.stem and page.url.endswith("#" + path.stem)
-    gallery = (path.parent / "README.md").read_text().replace("`", "")
-    for selector in ("h2", ".about", ".motivation", ".lesson"):
+    for key in ("headline", "about", "motivation", "lesson"):
+        selector = "h2" if key == "headline" else "." + key
         field = section.locator(".intro " + selector)
-        assert field.is_visible() and field.inner_text() and field.inner_text() in gallery
+        assert field.is_visible() and field.inner_text() == chapter[key].replace("`", "")
     assert section.get_attribute("aria-labelledby") == section.locator("h2").get_attribute("id")
     assert section.locator(".nestedKey").is_visible() == ("directory-watcher" in path.name)
-    check_reference(section, path)
+    check_reference(section, path, chapter.get("reference"))
     source = check_sources(section)
     # All snippets must remain the same DOM nodes throughout playback.
     pinned = section.locator(".excerpt code").element_handles()
@@ -275,8 +276,8 @@ def check_navigation(page, root):
     assert page.evaluate("current === 1")
 
 
-def check_player(browser):
-    root = Path("docs/demos").resolve()
+def check_player(browser, root):
+    guide = json.loads(Path(__file__).with_name("guide.json").read_text())
     ctx = browser.new_context(viewport={"width": 1680, "height": 950}, reduced_motion="reduce", offline=True)
     errors = []
     ctx.on("request", lambda r: errors.append(r.url) if r.url.startswith("http") else None)
@@ -292,7 +293,7 @@ def check_player(browser):
     assert page.locator("article").count() == page.locator("#jump option").count() == len(clips) == 11
     assert page.locator('.play[aria-label="Play"]').count() == 11
     assert page.evaluate("new Set([...document.querySelectorAll('[id]')].map(n=>n.id)).size === document.querySelectorAll('[id]').length")
-    cues = sum(check_session(page, image, i, path) for i, path in enumerate(clips))
+    cues = sum(check_session(page, image, i, path, guide[path.stem]) for i, path in enumerate(clips))
     image.emulate_media(reduced_motion="reduce")
     assert image.locator(".still").first.is_visible()
     assert image.locator(".sample").evaluate_all("els => els.every(e => getComputedStyle(e).opacity === '1')")
@@ -310,7 +311,10 @@ def check_player(browser):
 
 
 if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--dir", type=Path, default=Path("demos/recordings"))
+    args = cli.parse_args()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"), args=["--disable-dev-shm-usage"])
-        check_player(browser)
+        check_player(browser, args.dir.resolve())
         browser.close()

@@ -1,5 +1,6 @@
-{-# LANGUAGE GADTs, RankNTypes #-}
-module App.Signal.Queue (Queue, Id, Decision, newQueue, close, drive, decide, snapshot, awaitFront) where
+-- | Queue requests from concurrent 'Client' programs. A reply is itself
+-- a program, so a handler can ask another question while its caller waits.
+module Tilde.Signal.Queue (Queue, Id, Decision, newQueue, close, drive, decide, snapshot, awaitFront) where
 
 import Control.Concurrent.STM
 import Control.Exception (bracket, bracket_)
@@ -9,6 +10,8 @@ import qualified Data.Map.Strict as M
 import Tilde.Core (Client(..), SubmitFailure(..))
 
 type Id = Integer
+
+-- | Reject the choice or supply a program with the requested result type.
 type Decision op = forall r. op r -> Either String (Client op r)
 
 -- A single job has at most one outstanding request. A reply can itself emit.
@@ -22,6 +25,7 @@ newtype Queue op = Queue (TVar (State op))
 newQueue :: IO (Queue op)
 newQueue = Queue <$> newTVarIO (State 1 0 M.empty False)
 
+-- | Release pending callers. Further requests fail with 'ServerExited'.
 close :: Queue op -> IO ()
 close (Queue q) = atomically $ do
   s <- readTVar q
@@ -30,6 +34,7 @@ close (Queue q) = atomically $ do
   forM_ (ready s) $ \(Ticket _ _ slot) -> putTMVar slot Nothing
   writeTVar q s { ready = M.empty, closed = True }
 
+-- | Run a named caller, waiting for a decision at each 'Step'.
 drive :: forall op a. Queue op -> String -> Client op a -> IO (Either SubmitFailure a)
 drive (Queue q) name job = bracket_ (count 1) (count (-1)) (go job)
   where
@@ -53,7 +58,7 @@ drive (Queue q) name job = bracket_ (count 1) (count (-1)) (go job)
         Nothing -> pure (Left ServerExited)
         Just handler -> go (handler >>= resume)
 
--- Parse a decision outside STM. Recheck the monotonic ID at commit so a
+-- | Answer the oldest request. Recheck its ID at commit so a
 -- cancelled or already answered request cannot redirect the decision.
 decide :: Queue op -> Id -> Decision op -> IO (Either String ())
 decide (Queue q) wanted choose = do
@@ -72,12 +77,14 @@ decide (Queue q) wanted choose = do
               pure (Right ())
             else pure (Left "expired request")
 
+-- | Inspect pending requests in FIFO order without removing them.
 snapshot :: Queue op -> (forall r. op r -> t) -> STM [(Id,String,t)]
 snapshot (Queue q) describe = do
   s <- readTVar q
   pure [(i,name,describe op) | (i,Ticket name op _) <- M.toAscList (ready s)]
 
--- Optional wait for a scripted step. The ordinary queue inspection never waits.
+-- | Wait for a request while a caller is active. Return 'Nothing' if the
+-- queue is closed or there are no active callers.
 awaitFront :: Queue op -> STM (Maybe Id)
 awaitFront (Queue q) = do
   s <- readTVar q

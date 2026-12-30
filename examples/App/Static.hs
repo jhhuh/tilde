@@ -9,7 +9,7 @@ import Network.HTTP.Types (status503)
 import Network.Wai (Middleware, responseLBS)
 import System.Environment (getArgs, withArgs)
 import WaiAppStatic.CmdLine (runCommandLine)
-import App.Console
+import Tilde.Console
 
 attach :: IO (Middleware, Dispatch)
 attach = do

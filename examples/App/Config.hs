@@ -6,7 +6,8 @@ import Control.Concurrent.STM
 import Control.Monad (forever)
 import Data.List (sort)
 import System.IO (readFile')
-import App.Console
+import App.Support (pathArg)
+import Tilde.Console
 import Tilde.IO (throwErr)
 
 data Config = Config String !Int
